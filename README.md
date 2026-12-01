@@ -45,7 +45,6 @@ Install the following before starting:
 - Node.js 20 or newer
 - npm
 - PostgreSQL
-- OpenSSL
 
 ## Installation
 
@@ -142,25 +141,12 @@ Use `db:push` carefully outside local development because it can alter the datab
 
 ## Running the Project
 
-Generate a self-signed certificate for local development:
-
-```bash
-mkdir -p .certs
-openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 365 \
-  -keyout .certs/localhost-key.pem \
-  -out .certs/localhost.pem \
-  -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
-```
-
-The certificate and private key are local development files and are excluded from Git. Your browser may show a certificate warning; this self-signed certificate is for localhost testing only.
-
-Update the non-secret settings in `auth_server/.env` to match the HTTPS origin:
+For local HTTP development, use these non-secret settings in `auth_server/.env`:
 
 ```env
-FRONTEND_URL=https://localhost:5173
-ALLOWED_ORIGINS=https://localhost:5173
-COOKIE_SECURE=true
+FRONTEND_URL=http://localhost:5173
+ALLOWED_ORIGINS=http://localhost:5173
+COOKIE_SECURE=false
 COOKIE_SAMESITE=strict
 ```
 
@@ -170,7 +156,7 @@ Start the backend in one terminal:
 npm run dev:server
 ```
 
-The development API will run at `https://localhost:5001`.
+The development API will run at `http://localhost:5001`.
 
 Start the frontend in a second terminal:
 
@@ -178,9 +164,9 @@ Start the frontend in a second terminal:
 npm run dev
 ```
 
-Open `https://localhost:5173`.
+Open `http://localhost:5173`.
 
-The Vite development server proxies `/api` requests to the Express server over HTTPS. Both development servers bind to loopback and are not exposed to your LAN.
+The Vite development server proxies `/api` requests to the Express server over HTTP. Both development servers bind to loopback and are not exposed to your LAN.
 
 ## Available Commands
 

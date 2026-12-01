@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './dashboard.css';
 import { logout } from '../services/authApi';
 import brandMark from '../../../Logos/pagelogo2.png';
+import defaultAvatar from '../../default-avatar.svg';
 
 type AgentType = 'Coding' | 'Research' | 'Image';
 
@@ -415,7 +416,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
             onClick={() => setShowAccountMenu((visible) => !visible)}
           >
             <span className="pp-account-badge">
-              {profilePicture ? <img src={profilePicture} alt="" /> : <img src={brandMark} alt="" />}
+              {profilePicture ? <img src={profilePicture} alt="" /> : <img src={defaultAvatar} alt="" />}
             </span>
             <span className="pp-account-meta">
               <strong className="pp-account-name">{username}</strong>

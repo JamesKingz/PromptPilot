@@ -57,14 +57,11 @@ if (cookieSecureSetting !== undefined && !['true', 'false'].includes(cookieSecur
   throw new Error('COOKIE_SECURE must be true or false')
 }
 const cookieSecure = cookieSecureSetting === undefined
-  ? nodeEnv !== 'test'
+  ? nodeEnv === 'production'
   : cookieSecureSetting === 'true'
 const cookieSameSite = parseCookieSameSite(process.env.COOKIE_SAMESITE)
 if (nodeEnv === 'production' && !cookieSecure) {
   throw new Error('COOKIE_SECURE must be true in production')
-}
-if (nodeEnv === 'development' && !cookieSecure) {
-  throw new Error('COOKIE_SECURE must be true for HTTPS development')
 }
 if (nodeEnv === 'production' && cookieSameSite !== 'strict') {
   throw new Error('COOKIE_SAMESITE must be strict in production')
@@ -83,8 +80,8 @@ export const env = {
   jwtRefreshSecret: secret('JWT_REFRESH_SECRET', 'promptpilot-development-refresh-secret-change-me'),
   otpHmacSecret: secret('OTP_HMAC_SECRET', 'promptpilot-development-otp-secret-change-me'),
   csrfSecret: secret('CSRF_SECRET', 'promptpilot-development-csrf-secret-change-me'),
-  frontendUrl: process.env.FRONTEND_URL ?? 'https://localhost:5173',
-  allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'https://localhost:5173')
+  frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
+  allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173')
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),

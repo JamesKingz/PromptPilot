@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import './settings.css';
 import brandMark from '../../../Logos/pagelogo2.png';
+import defaultAvatar from '../../default-avatar.svg';
 import {
   changePassword,
   deleteAccount,
@@ -40,6 +41,12 @@ const INITIAL_SESSIONS: SessionDevice[] = [
     expiresIn: 'Expires in 2 days',
   },
 ];
+
+const THEME_OPTIONS = [
+  { id: 'light', label: 'Light', description: 'Bright and clear' },
+  { id: 'dark', label: 'Dark', description: 'Soft on the eyes' },
+  { id: 'system', label: 'System', description: 'Follows your device' },
+] as const;
 
 type SettingsProps = {
   username?: string;
@@ -192,17 +199,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
 
   const noResults = !visibility.account && !visibility.sessions && !visibility.privacy;
 
-  const frequentSettings = useMemo(() => {
-    const saved = JSON.parse(localStorage.getItem('promptpilot_frequent_settings') || '[]') as string[]
-    return saved.slice(0, 3)
-  }, [searchQuery])
-
-  const recordFrequentSetting = (setting: string) => {
-    const saved = JSON.parse(localStorage.getItem('promptpilot_frequent_settings') || '[]') as string[]
-    const next = [setting, ...saved.filter((item) => item !== setting)].slice(0, 5)
-    localStorage.setItem('promptpilot_frequent_settings', JSON.stringify(next))
-  }
-
   const handleSelectPictureFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -268,7 +264,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
     setPicture(resizedDataUrl);
     onProfilePictureChanged?.(resizedDataUrl);
     setCropDraftSrc(null);
-    recordFrequentSetting('Profile picture');
   };
 
   const handleRemovePicture = () => {
@@ -330,8 +325,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   };
 
   const cropBaseScale = Math.max(200 / cropNaturalSize.w, 200 / cropNaturalSize.h);
-  const themeIndex = theme === 'light' ? 0 : theme === 'dark' ? 1 : 2;
-
   return (
     <div className="pp-layout">
       {/* Left Navigation Rail (Matched to Updated Dashboard) */}
@@ -467,7 +460,7 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
             <div className="pp-account-badge" aria-hidden="true">
               {picture
                 ? <img src={picture} alt="" />
-                : <img src={brandMark} alt="" />}
+                : <img src={defaultAvatar} alt="" />}
             </div>
             <div className="pp-account-meta">
               <span className="pp-account-name">{username}</span>
@@ -532,20 +525,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
             )}
           </div>
 
-          {frequentSettings.length > 0 && !searchQuery && (
-            <div className="pp-frequent-settings" aria-label="Frequently accessed settings">
-              {frequentSettings.map((setting) => (
-                <button
-                  key={setting}
-                  type="button"
-                  onClick={() => setSearchQuery(setting)}
-                >
-                  {setting}
-                </button>
-              ))}
-            </div>
-          )}
-
           <button type="button" className="pp-help-btn" aria-label="Security and privacy documentation">
             ?
           </button>
@@ -601,7 +580,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                           onClick={() => {
                             setUsernameInput(username)
                             setIsChangingUsername((prev) => !prev)
-                            recordFrequentSetting('Username')
                           }}
                         >
                           {isChangingUsername ? 'Cancel' : 'Edit'}
@@ -648,12 +626,12 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                         <div className="pp-profile-picture-preview">
                           {picture
                             ? <img src={picture} alt="Current profile" />
-                            : <img src={brandMark} alt="" />}
+                            : <img src={defaultAvatar} alt="Default profile avatar" />}
                         </div>
                         <div className="pp-setting-info">
                           <span className="pp-field-label">Profile picture</span>
                           <strong className="pp-field-value-sm">
-                            {picture ? 'Custom avatar active' : 'Default workspace mark'}
+                            {picture ? 'Custom avatar active' : 'Default avatar'}
                           </strong>
                           <span className="pp-field-hint">PNG, JPG or WebP · Resize &amp; crop before saving</span>
                         </div>
@@ -828,26 +806,16 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                     <div className="pp-theme-block">
                       <div>
                         <h2 className="pp-section-heading">Theme</h2>
-                        <p className="pp-body-copy">Choose how PromptPilot looks on this device.</p>
+                        <p className="pp-body-copy">Choose a look that feels right. Changes apply instantly.</p>
                       </div>
 
-                      <div className="pp-theme-segmented" role="radiogroup" aria-label="Theme">
-                        <span
-                          className="pp-theme-glider"
-                          style={{ transform: `translateX(${themeIndex * 100}%)` }}
-                          aria-hidden="true"
-                        />
-                        {([
-                          { id: 'light', label: 'Light' },
-                          { id: 'dark', label: 'Dark' },
-                          { id: 'system', label: 'System' },
-                        ] as const).map((option) => (
+                      <div className="pp-theme-options" role="group" aria-label="Color theme">
+                        {THEME_OPTIONS.map((option) => (
                           <button
                             key={option.id}
                             type="button"
-                            role="radio"
-                            aria-checked={theme === option.id}
-                            className={`pp-theme-option ${theme === option.id ? 'is-selected' : ''}`}
+                            aria-pressed={theme === option.id}
+                            className={`pp-theme-option-card ${theme === option.id ? 'is-selected' : ''}`}
                             onClick={(e) => {
                               const rect = e.currentTarget.getBoundingClientRect();
                               onThemeChanged?.(option.id, {
@@ -856,24 +824,38 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                               });
                             }}
                           >
-                            {option.id === 'light' && (
-                              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <circle cx="8" cy="8" r="3" stroke="currentColor" strokeWidth="1.4" />
-                                <path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                              </svg>
-                            )}
-                            {option.id === 'dark' && (
-                              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <path d="M13.2 10.2A5.5 5.5 0 0 1 5.8 2.8a5.5 5.5 0 1 0 7.4 7.4Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-                              </svg>
-                            )}
-                            {option.id === 'system' && (
-                              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <rect x="2.2" y="3" width="11.6" height="7.8" rx="1.6" stroke="currentColor" strokeWidth="1.4" />
-                                <path d="M5.5 13h5M8 10.8V13" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                              </svg>
-                            )}
-                            <span>{option.label}</span>
+                            <span className={`pp-theme-preview is-${option.id}`} aria-hidden="true">
+                              <span className="pp-theme-preview-sidebar" />
+                              <span className="pp-theme-preview-content">
+                                <span className="pp-theme-preview-heading" />
+                                <span className="pp-theme-preview-card">
+                                  <span />
+                                  <span />
+                                </span>
+                              </span>
+                            </span>
+                            <span className="pp-theme-option-label">
+                              <span>{option.label}</span>
+                              {theme === option.id && (
+                                <svg
+                                  className="pp-theme-selected-icon"
+                                  width="14"
+                                  height="14"
+                                  viewBox="0 0 16 16"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <path
+                                    d="m3.5 8.2 2.8 2.8 6.2-6.2"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                </svg>
+                              )}
+                            </span>
+                            <span className="pp-theme-option-description">{option.description}</span>
                           </button>
                         ))}
                       </div>
@@ -883,16 +865,20 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                       <h2 className="pp-section-heading">Prompt history</h2>
                       <button
                         type="button"
-                        className={`pp-state-pill ${historyEnabled ? 'is-on' : 'is-off'}`}
+                        className={`pp-toggle-switch ${historyEnabled ? 'is-on' : 'is-off'}`}
+                        role="switch"
+                        aria-label="Prompt history"
+                        aria-checked={historyEnabled}
                         onClick={() => {
                           const enabled = !historyEnabled
                           setHistoryEnabled(enabled)
-                          recordFrequentSetting('Prompt history')
                           void updatePromptHistory(enabled, Number(retentionDays)).catch(() => setHistoryEnabled(!enabled))
                         }}
-                        aria-pressed={historyEnabled}
                       >
-                        {historyEnabled ? 'ON' : 'OFF'}
+                        <span className="pp-switch-track" aria-hidden="true">
+                          <span className="pp-switch-thumb" />
+                        </span>
+                        <span className="pp-switch-label">{historyEnabled ? 'ON' : 'OFF'}</span>
                       </button>
                     </div>
 
@@ -911,7 +897,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                           value={retentionDays}
                           onChange={(e) => {
                             setRetentionDays(e.target.value)
-                            recordFrequentSetting('Retention')
                             void updatePromptHistory(historyEnabled, Number(e.target.value)).catch(() => undefined)
                           }}
                           disabled={!historyEnabled}
@@ -947,19 +932,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                     </div>
 
                     <div className="pp-privacy-actions">
-                      <button
-                        type="button"
-                        className="pp-outline-action-btn"
-                        onClick={() => {
-                          const enabled = !historyEnabled
-                          setHistoryEnabled(enabled)
-                          recordFrequentSetting('Prompt history')
-                          void updatePromptHistory(enabled, Number(retentionDays)).catch(() => setHistoryEnabled(!enabled))
-                        }}
-                      >
-                        {historyEnabled ? 'Turn off prompt history' : 'Turn on prompt history'}
-                      </button>
-
                       <button
                         type="button"
                         className={`pp-danger-soft-btn ${confirmClearHistory ? 'is-confirming' : ''}`}
