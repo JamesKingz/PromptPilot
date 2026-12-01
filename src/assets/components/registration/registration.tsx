@@ -6,7 +6,7 @@ import './registration.css'
 
 type RegistrationProps = {
   onSwitchToLogin: () => void
-  onAuthenticated?: (username?: string) => void
+  onAuthenticated?: (user: { id: string; username: string }) => void
 }
 
 export function Registration({ onSwitchToLogin, onAuthenticated }: RegistrationProps) {
@@ -57,7 +57,7 @@ export function Registration({ onSwitchToLogin, onAuthenticated }: RegistrationP
     try {
       const result = await verifyRegistration(challengeId, otp)
       setStatus('Account verified. You are now signed in.')
-      onAuthenticated?.(result.user?.username)
+      onAuthenticated?.(result.user)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Verification failed.')
     } finally {
@@ -67,7 +67,7 @@ export function Registration({ onSwitchToLogin, onAuthenticated }: RegistrationP
 
   return (
     <main className="auth-page">
-      <section className="auth-card auth-card--register auth-card--forward" aria-label="PromptPilot registration">
+      <section className="auth-card auth-card--register" aria-label="PromptPilot registration">
         <div className="auth-form-side">
           <div className="mobile-brand">
             <img src={brandMark} alt="PromptPilot" />

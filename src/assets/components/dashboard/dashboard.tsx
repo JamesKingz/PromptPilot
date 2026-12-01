@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import './dashboard.css';
 import { logout } from '../services/authApi';
 import brandMark from '../../../Logos/pagelogo2.png';
 import defaultAvatar from '../../default-avatar.svg';
+import { MobileAppHeader } from '../mobile-app-header/MobileAppHeader';
+import { QuickThemeToggle } from '../quick-theme-toggle/QuickThemeToggle';
 
 type AgentType = 'Coding' | 'Research' | 'Image';
 
@@ -70,12 +72,20 @@ type DashboardProps = {
   onOpenSettings?: () => void;
   onOpenDashboard?: () => void;
   profilePicture?: string;
+  theme?: 'light' | 'dark' | 'system';
+  onThemeChanged?: (theme: 'light' | 'dark' | 'system', origin?: { x: number; y: number }) => void;
 };
 
-export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'there', onLogout, onOpenSettings, profilePicture = '' }) => {
+export const PromptPilotDashboard: React.FC<DashboardProps> = ({
+  username = 'there',
+  onLogout,
+  onOpenSettings,
+  profilePicture = '',
+  theme = 'light',
+  onThemeChanged,
+}) => {
   const [activeNav, setActiveNav] = useState<string>('new-prompt');
-  const [showAccountMenu, setShowAccountMenu] = useState<boolean>(false);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [ideaText, setIdeaText] = useState<string>(STARTER_TEMPLATES[0].sampleText);
   const [previousDraft, setPreviousDraft] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState<boolean>(false);
@@ -84,29 +94,6 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [copyError, setCopyError] = useState<string>('');
-
-  useEffect(() => {
-    if (!showAccountMenu) return
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!accountMenuRef.current?.contains(event.target as Node)) {
-        setShowAccountMenu(false)
-      }
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setShowAccountMenu(false)
-      }
-    }
-
-    document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [showAccountMenu])
 
   // Live Prompt Anatomy & Agent Detection
   const { signals, detectedAgent, readinessCount } = useMemo(() => {
@@ -288,8 +275,30 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
 
   return (
     <div className="pp-layout">
+      <MobileAppHeader
+        username={username}
+        profilePicture={profilePicture}
+        theme={theme}
+        onThemeChanged={onThemeChanged}
+        onOpenNavigation={() => setMobileNavOpen(true)}
+        navigationOpen={mobileNavOpen}
+        onOpenSettings={onOpenSettings}
+      />
       {/* Left Navigation Rail */}
-      <aside className="pp-sidebar" aria-label="Workspace Navigation">
+      <aside className={`pp-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`} aria-label="Workspace Navigation">
+        <div className="pp-mobile-drawer-header">
+          <button
+            type="button"
+            className="pp-mobile-drawer-close"
+            aria-label="Close navigation"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+          <span>PromptPilot</span>
+        </div>
         <div className="pp-sidebar-top">
           <div className="pp-brand">
             <img className="pp-brand-mark" src={brandMark} alt="" />
@@ -301,7 +310,10 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'new-prompt' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('new-prompt')}
+              onClick={() => {
+                setActiveNav('new-prompt')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -311,7 +323,10 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'recent' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('recent')}
+              onClick={() => {
+                setActiveNav('recent')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.4" />
@@ -322,7 +337,10 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'saved' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('saved')}
+              onClick={() => {
+                setActiveNav('saved')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path
@@ -341,7 +359,10 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'history' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('history')}
+              onClick={() => {
+                setActiveNav('history')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path
@@ -357,64 +378,8 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
           </nav>
         </div>
 
-        {/* Bottom Account Trigger + Popover Menu (Matched with Settings) */}
-        <div className="pp-sidebar-bottom" ref={accountMenuRef}>
-          {showAccountMenu && (
-            <div className="pp-account-popover" role="menu" aria-label="Account options">
-              <button
-                type="button"
-                role="menuitem"
-                className="pp-popover-item"
-                onClick={() => {
-                  setActiveNav('settings')
-                  setShowAccountMenu(false)
-                  onOpenSettings?.()
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.4" />
-                  <path
-                    d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span>Settings</span>
-              </button>
-
-              <div className="pp-popover-divider" />
-
-              <button
-                type="button"
-                role="menuitem"
-                className="pp-popover-item is-danger"
-                onClick={async () => {
-                  await logout().catch(() => undefined)
-                  onLogout?.()
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M6 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h2M10.5 11l3-3-3-3M13.5 8h-7"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span>Sign out</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className={`pp-account-trigger ${showAccountMenu ? 'is-open' : ''}`}
-            aria-expanded={showAccountMenu}
-            aria-haspopup="menu"
-            onClick={() => setShowAccountMenu((visible) => !visible)}
-          >
+        <div className="pp-sidebar-bottom">
+          <div className="pp-account-trigger">
             <span className="pp-account-badge">
               {profilePicture ? <img src={profilePicture} alt="" /> : <img src={defaultAvatar} alt="" />}
             </span>
@@ -422,26 +387,51 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
               <strong className="pp-account-name">{username}</strong>
               <small className="pp-account-sub">PromptPilot account</small>
             </span>
-            <svg
-              className="pp-account-chevron"
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
+          </div>
+          <nav className="pp-account-actions" aria-label="Account actions">
+            <button
+              type="button"
+              className={`pp-account-action is-settings-action ${activeNav === 'settings' ? 'is-current' : ''}`}
+              onClick={() => {
+                setActiveNav('settings')
+                setMobileNavOpen(false)
+                onOpenSettings?.()
+              }}
             >
-              <path
-                d="M4 10l4-4 4 4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.4" />
+                <path
+                  d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Settings</span>
+            </button>
+            <button
+              type="button"
+              className="pp-account-action is-danger"
+              onClick={async () => {
+                setMobileNavOpen(false)
+                await logout().catch(() => undefined)
+                onLogout?.()
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M6 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h2M10.5 11l3-3-3-3M13.5 8h-7"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Sign out</span>
+            </button>
+          </nav>
         </div>
       </aside>
-
       {/* Main Warm Editorial Canvas */}
       <div className="pp-workspace">
         <main className="pp-main">
@@ -453,6 +443,9 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
             </div>
 
             <div className="pp-header-controls">
+              <div className="pp-dashboard-desktop-theme-toggle">
+                <QuickThemeToggle theme={theme} onThemeChanged={onThemeChanged} />
+              </div>
               <div className="pp-help-wrap">
                 <button
                   type="button"

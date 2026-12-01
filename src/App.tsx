@@ -9,6 +9,17 @@ import './App.css'
 type AppPage = 'login' | 'registration' | 'dashboard' | 'settings'
 
 const ACTIVE_PAGE_KEY = 'promptpilot_active_page'
+const DEFAULT_THEME = 'light'
+type ThemePreference = 'light' | 'dark' | 'system'
+
+const themeStorageKey = (userId: string) => `promptpilot_theme_${userId}`
+
+const getUserTheme = (userId: string): ThemePreference => {
+  const savedTheme = localStorage.getItem(themeStorageKey(userId))
+  return savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system'
+    ? savedTheme
+    : DEFAULT_THEME
+}
 
 const getSavedProtectedPage = (): 'dashboard' | 'settings' => {
   const path = window.location.pathname.replace(/\/+$/, '')
@@ -37,16 +48,16 @@ function App() {
   const [page, setPage] = useState<AppPage>(getInitialAuthPage)
   const [username, setUsername] = useState('there')
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
   const [authNotice, setAuthNotice] = useState('')
   const [profilePicture, setProfilePicture] = useState<string>(() =>
     localStorage.getItem('promptpilot_profile_picture') || ''
   )
-  const [theme, setTheme] = useState<'light' | 'dark' | 'system'>(() =>
-    (localStorage.getItem('promptpilot_theme') as 'light' | 'dark' | 'system') || 'system'
-  )
+  const [theme, setTheme] = useState<ThemePreference>(DEFAULT_THEME)
   const [restoringSession, setRestoringSession] = useState(true)
   const [direction, setDirection] = useState<'forward' | 'backward'>('backward')
   const [outgoingPage, setOutgoingPage] = useState<AppPage | null>(null)
+  const [hasPlayedAuthIntro, setHasPlayedAuthIntro] = useState(false)
   const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const themeTransitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -62,7 +73,9 @@ function App() {
         if (!active) return
         if (result?.user) {
           const targetPage = getSavedProtectedPage()
+          setUserId(result.user.id)
           setUsername(result.user.username)
+          setTheme(getUserTheme(result.user.id))
           setIsAuthenticated(true)
           sessionStorage.setItem(ACTIVE_PAGE_KEY, targetPage)
           setPage(targetPage)
@@ -108,14 +121,26 @@ function App() {
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
-      const resolved = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+      const protectedPage = isAuthenticated && page !== 'login' && page !== 'registration'
+      const resolved = !protectedPage
+        ? 'light'
+        : theme === 'system'
+          ? (media.matches ? 'dark' : 'light')
+          : theme
       document.documentElement.dataset.theme = resolved
-      localStorage.setItem('promptpilot_theme', theme)
     }
     apply()
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
-  }, [theme])
+  }, [isAuthenticated, page, theme])
+
+  useEffect(() => {
+    if (userId) localStorage.setItem(themeStorageKey(userId), theme)
+  }, [theme, userId])
+
+  useEffect(() => {
+    localStorage.removeItem('promptpilot_theme')
+  }, [])
 
   const handleThemeChange = (
     nextTheme: 'light' | 'dark' | 'system',
@@ -144,7 +169,6 @@ function App() {
         const media = window.matchMedia('(prefers-color-scheme: dark)')
         const resolved = nextTheme === 'system' ? (media.matches ? 'dark' : 'light') : nextTheme
         root.dataset.theme = resolved
-        localStorage.setItem('promptpilot_theme', nextTheme)
         setTheme(nextTheme)
       })
       void transition.finished.finally(() => {
@@ -163,6 +187,7 @@ function App() {
 
   const switchPage = (nextPage: 'login' | 'registration', nextDirection: 'forward' | 'backward') => {
     if (transitionTimer.current || nextPage === page) return
+    setHasPlayedAuthIntro(true)
     setOutgoingPage(page)
     setDirection(nextDirection)
     setPage(nextPage)
@@ -170,7 +195,7 @@ function App() {
     transitionTimer.current = setTimeout(() => {
       setOutgoingPage(null)
       transitionTimer.current = null
-    }, 900)
+    }, 360)
   }
 
   const showRegistration = () => {
@@ -181,8 +206,10 @@ function App() {
     switchPage('login', 'backward')
   }
 
-  const openDashboard = (authenticatedUsername?: string) => {
-    setUsername(authenticatedUsername?.trim() || 'there')
+  const openDashboard = (user: { id: string; username: string }) => {
+    setUserId(user.id)
+    setUsername(user.username.trim() || 'there')
+    setTheme(getUserTheme(user.id))
     setIsAuthenticated(true)
     setAuthNotice('')
     setOutgoingPage(null)
@@ -192,7 +219,10 @@ function App() {
   }
 
   const showDashboardLogin = () => {
+    document.documentElement.dataset.theme = 'light'
+    setHasPlayedAuthIntro(false)
     setIsAuthenticated(false)
+    setUserId(null)
     setAuthNotice('')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
@@ -201,7 +231,10 @@ function App() {
   }
 
   const showPasswordChangedLogin = () => {
+    document.documentElement.dataset.theme = 'light'
+    setHasPlayedAuthIntro(false)
     setIsAuthenticated(false)
+    setUserId(null)
     setAuthNotice('Your password has been updated. Sign in again with your new password.')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
@@ -246,6 +279,8 @@ function App() {
               onOpenSettings={openSettings}
               onOpenDashboard={openDashboardPage}
               profilePicture={profilePicture}
+              theme={theme}
+              onThemeChanged={handleThemeChange}
             />
           : <PromptPilotSettings
               username={username}
@@ -273,7 +308,10 @@ function App() {
           {renderPage(outgoingPage)}
         </div>
       )}
-      <div className={outgoingPage ? 'auth-page-layer auth-page-layer--incoming' : 'auth-page-layer'} key={page}>
+      <div
+        className={`${outgoingPage ? 'auth-page-layer auth-page-layer--incoming' : 'auth-page-layer'}${hasPlayedAuthIntro ? '' : ' auth-page-layer--initial'}`}
+        key={page}
+      >
         {renderPage(page)}
       </div>
     </div>

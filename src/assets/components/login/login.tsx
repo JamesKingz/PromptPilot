@@ -8,7 +8,7 @@ import './login.css'
 
 type LoginProps = {
   onSwitchToRegister: () => void
-  onAuthenticated?: (username?: string) => void
+  onAuthenticated?: (user: { id: string; username: string }) => void
   notice?: string
 }
 
@@ -92,7 +92,7 @@ export function Login({ onSwitchToRegister, onAuthenticated, notice = '' }: Logi
     try {
       const result = await verifyLogin(challengeId, otp, rememberMe)
       setStatus('Signed in successfully.')
-      onAuthenticated?.(result.user?.username)
+      onAuthenticated?.(result.user)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Verification failed.')
     } finally {
@@ -103,7 +103,7 @@ export function Login({ onSwitchToRegister, onAuthenticated, notice = '' }: Logi
   return (
     <main className="auth-page">
       <section
-        className="auth-card auth-card--login auth-card--backward"
+        className="auth-card auth-card--login"
         aria-label="PromptPilot authentication"
       >
         <div className="auth-form-side">

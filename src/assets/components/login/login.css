@@ -27,113 +27,12 @@
   box-shadow: 0 24px 70px rgba(31, 55, 94, 0.16);
 }
 
-.auth-card--login {
-  perspective: 1800px;
-}
-
 .auth-card--login .auth-form-side {
   order: 1;
-  transform-origin: right center;
-  animation: login-page-open 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .auth-card--login .auth-art {
   order: 2;
-  transform-origin: left center;
-  animation: login-leaf-open 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes login-page-open {
-  0% {
-    opacity: 0;
-    transform: translateX(10%) rotateY(-76deg) scaleX(0.82);
-  }
-  42% {
-    opacity: 0.78;
-  }
-  72% {
-    transform: translateX(-1.5%) rotateY(3deg) scaleX(1);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0) rotateY(0) scaleX(1);
-  }
-}
-
-@keyframes login-leaf-open {
-  0% {
-    opacity: 0.35;
-    filter: brightness(0.82);
-  }
-  100% {
-    opacity: 1;
-    filter: brightness(1);
-  }
-}
-
-.auth-card--forward .auth-form-side,
-.auth-card--backward .auth-form-side {
-  animation: form-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-card--forward .auth-art,
-.auth-card--backward .auth-art {
-  animation: art-enter 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-card--forward .auth-heading,
-.auth-card--forward .auth-form form,
-.auth-card--forward .divider,
-.auth-card--forward .social-buttons,
-.auth-card--forward .switch-auth {
-  animation: content-enter-forward 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-card--backward .auth-heading,
-.auth-card--backward .auth-form form,
-.auth-card--backward .divider,
-.auth-card--backward .social-buttons,
-.auth-card--backward .switch-auth {
-  animation: content-enter-backward 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-card--forward .auth-heading,
-.auth-card--backward .auth-heading {
-  animation-delay: 60ms;
-}
-
-.auth-card--forward .auth-form form,
-.auth-card--backward .auth-form form {
-  animation-delay: 100ms;
-}
-
-.auth-card--forward .divider,
-.auth-card--backward .divider,
-.auth-card--forward .social-buttons,
-.auth-card--backward .social-buttons {
-  animation-delay: 150ms;
-}
-
-.auth-card--forward .switch-auth,
-.auth-card--backward .switch-auth {
-  animation-delay: 190ms;
-}
-
-.auth-card--forward .art-brand,
-.auth-card--backward .art-brand,
-.auth-card--forward .art-content,
-.auth-card--backward .art-content {
-  animation: art-content-enter 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-card--forward .art-brand,
-.auth-card--backward .art-brand {
-  animation-delay: 150ms;
-}
-
-.auth-card--forward .art-content,
-.auth-card--backward .art-content {
-  animation-delay: 220ms;
 }
 
 .workflow-steps div {
@@ -160,49 +59,6 @@
 .social-button:active,
 .primary-button:active {
   transform: scale(0.97);
-}
-
-@keyframes form-enter {
-  from { opacity: 0.72; }
-  to { opacity: 1; }
-}
-
-@keyframes art-enter {
-  from { filter: brightness(0.92); }
-  to { filter: brightness(1); }
-}
-
-@keyframes content-enter-forward {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes content-enter-backward {
-  from {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes art-content-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .auth-form-side {
@@ -698,29 +554,8 @@
   }
 }
 
-.auth-card--login .auth-form-side {
-  order: 1;
-  animation: login-page-open 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: right center;
-}
-
-.auth-card--login .auth-art {
-  order: 2;
-  animation: login-leaf-open 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: left center;
-}
-
-@media (max-width: 680px), (prefers-reduced-motion: reduce) {
-  .auth-card--login .auth-form-side,
-  .auth-card--login .auth-art {
-    animation: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .auth-card--forward *,
-  .auth-card--backward * {
-    animation: none !important;
+  .auth-card * {
     transition-duration: 0.01ms !important;
   }
 }

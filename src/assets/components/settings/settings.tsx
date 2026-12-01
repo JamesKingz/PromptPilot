@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import './settings.css';
 import brandMark from '../../../Logos/pagelogo2.png';
 import defaultAvatar from '../../default-avatar.svg';
+import { MobileAppHeader } from '../mobile-app-header/MobileAppHeader';
 import {
   changePassword,
   deleteAccount,
@@ -71,10 +72,9 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   theme = 'system',
   onThemeChanged,
 }) => {
-  // Navigation & Account Menu State (Consistent with PromptPilot Dashboard)
+  // Settings navigation state
   const [activeNav, setActiveNav] = useState<string>('settings');
-  const [accountMenuOpen, setAccountMenuOpen] = useState<boolean>(false);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
 
   // Settings Search Filter
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -111,17 +111,10 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   const [confirmClearHistory, setConfirmClearHistory] = useState<boolean>(false);
   const [historyClearedToast, setHistoryClearedToast] = useState<boolean>(false);
 
-  // Close bottom account menu on outside click or Escape
+  // Close transient settings actions on Escape
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(event.target as Node)) {
-        setAccountMenuOpen(false);
-      }
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setAccountMenuOpen(false);
         setConfirmClearHistory(false);
         setCropDraftSrc(null);
       }
@@ -131,10 +124,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
       }
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
@@ -204,7 +195,7 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
     event.target.value = '';
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      window.alert('Please choose an image smaller than 5 MB.');
+      window.alert('Please choose an image with at most 5 MB.');
       return;
     }
     const reader = new FileReader();
@@ -327,8 +318,29 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   const cropBaseScale = Math.max(200 / cropNaturalSize.w, 200 / cropNaturalSize.h);
   return (
     <div className="pp-layout">
+      <MobileAppHeader
+        username={username}
+        profilePicture={picture}
+        theme={theme}
+        onThemeChanged={onThemeChanged}
+        onOpenNavigation={() => setMobileNavOpen(true)}
+        navigationOpen={mobileNavOpen}
+      />
       {/* Left Navigation Rail (Matched to Updated Dashboard) */}
-      <aside className="pp-sidebar" aria-label="Workspace Navigation">
+      <aside className={`pp-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`} aria-label="Workspace Navigation">
+        <div className="pp-mobile-drawer-header">
+          <button
+            type="button"
+            className="pp-mobile-drawer-close"
+            aria-label="Close navigation"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+          <span>PromptPilot</span>
+        </div>
         <div className="pp-sidebar-top">
           <div className="pp-brand">
             <img className="pp-brand-mark" src={brandMark} alt="" />
@@ -342,6 +354,7 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
               className={`pp-nav-item ${activeNav === 'new-prompt' ? 'is-active' : ''}`}
               onClick={() => {
                 setActiveNav('new-prompt')
+                setMobileNavOpen(false)
                 onOpenDashboard?.()
               }}
             >
@@ -353,7 +366,10 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'recent' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('recent')}
+              onClick={() => {
+                setActiveNav('recent')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.4" />
@@ -364,7 +380,10 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'saved' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('saved')}
+              onClick={() => {
+                setActiveNav('saved')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path
@@ -383,7 +402,10 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'history' ? 'is-active' : ''}`}
-              onClick={() => setActiveNav('history')}
+              onClick={() => {
+                setActiveNav('history')
+                setMobileNavOpen(false)
+              }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path
@@ -399,64 +421,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
           </nav>
         </div>
 
-        {/* Bottom Account Trigger + Popover Menu (Settings & Sign out) */}
-        <div className="pp-sidebar-bottom" ref={accountMenuRef}>
-          {accountMenuOpen && (
-            <div className="pp-account-popover" role="menu" aria-label="Account options">
-              <button
-                type="button"
-                role="menuitem"
-                className={`pp-popover-item ${activeNav === 'settings' ? 'is-current' : ''}`}
-                onClick={() => {
-                  setActiveNav('settings');
-                  setAccountMenuOpen(false);
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.4" />
-                  <path
-                    d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span>Settings</span>
-              </button>
-
-              <div className="pp-popover-divider" />
-
-              <button
-                type="button"
-                role="menuitem"
-                className="pp-popover-item is-danger"
-                onClick={async () => {
-                  await logout().catch(() => undefined)
-                  setAccountMenuOpen(false)
-                  onLogout?.()
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M6 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h2M10.5 11l3-3-3-3M13.5 8h-7"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span>Sign out</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className={`pp-account-trigger ${accountMenuOpen ? 'is-open' : ''}`}
-            onClick={() => setAccountMenuOpen((prev) => !prev)}
-            aria-expanded={accountMenuOpen}
-            aria-haspopup="menu"
-          >
+        <div className="pp-sidebar-bottom">
+          <div className="pp-account-trigger">
             <div className="pp-account-badge" aria-hidden="true">
               {picture
                 ? <img src={picture} alt="" />
@@ -466,26 +432,51 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
               <span className="pp-account-name">{username}</span>
               <span className="pp-account-sub">PromptPilot account</span>
             </div>
-            <svg
-              className="pp-account-chevron"
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
+          </div>
+          <nav className="pp-account-actions" aria-label="Account actions">
+            <button
+              type="button"
+              className="pp-account-action is-settings-action is-current"
+              onClick={() => {
+                setActiveNav('settings')
+                setMobileNavOpen(false)
+              }}
+              aria-current="page"
             >
-              <path
-                d="M4 10l4-4 4 4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.4" />
+                <path
+                  d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M3.8 3.8l1 1M11.2 11.2l1 1M12.2 3.8l-1 1M4.8 11.2l-1 1"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Settings</span>
+            </button>
+            <button
+              type="button"
+              className="pp-account-action is-danger"
+              onClick={async () => {
+                setMobileNavOpen(false)
+                await logout().catch(() => undefined)
+                onLogout?.()
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M6 2.5H4a1.5 1.5 0 0 0-1.5 1.5v8A1.5 1.5 0 0 0 4 13.5h2M10.5 11l3-3-3-3M13.5 8h-7"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Sign out</span>
+            </button>
+          </nav>
         </div>
       </aside>
-
       {/* Main Content Workspace */}
       <div className="pp-workspace">
         {/* Top Utility Search Bar */}

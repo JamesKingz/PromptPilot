@@ -1,7 +1,7 @@
 const API_BASE = '/api/auth'
 let accessToken: string | null = null
 let csrfToken: string | null = null
-let restoreSessionPromise: Promise<{ user: { username: string } } | null> | null = null
+let restoreSessionPromise: Promise<{ user: { id: string; username: string } } | null> | null = null
 
 async function ensureCsrf(): Promise<string> {
   if (csrfToken) return csrfToken
