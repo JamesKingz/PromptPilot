@@ -45,6 +45,7 @@ type SettingsProps = {
   username?: string;
   onUsernameChanged?: (username: string) => void;
   onLogout?: () => void;
+  onPasswordChanged?: () => void;
   onOpenDashboard?: () => void;
   profilePicture?: string;
   onProfilePictureChanged?: (picture: string) => void;
@@ -56,6 +57,7 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   username: initialUsername = 'there',
   onUsernameChanged,
   onLogout,
+  onPasswordChanged,
   onOpenDashboard,
   profilePicture = '',
   onProfilePictureChanged,
@@ -83,7 +85,7 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   const [isChangingPassword, setIsChangingPassword] = useState<boolean>(false);
   const [currentPassword, setCurrentPassword] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('');
-  const [passwordSavedToast, setPasswordSavedToast] = useState<boolean>(false);
+  const [confirmNewPassword, setConfirmNewPassword] = useState<string>('');
 
   // Image Cropper / Resizer State
   const [cropDraftSrc, setCropDraftSrc] = useState<string | null>(null);
@@ -277,13 +279,17 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword.trim() || !newPassword.trim()) return;
+    if (newPassword !== confirmNewPassword) {
+      window.alert('New passwords do not match.');
+      return;
+    }
     try {
-      await changePassword(currentPassword, newPassword, newPassword)
+      await changePassword(currentPassword, newPassword, confirmNewPassword)
       setIsChangingPassword(false)
       setCurrentPassword('')
       setNewPassword('')
-      setPasswordSavedToast(true)
-      setTimeout(() => setPasswordSavedToast(false), 2600)
+      setConfirmNewPassword('')
+      onPasswordChanged?.()
     } catch (error) {
       window.alert(error instanceof Error ? error.message : 'Password could not be changed.')
     }
@@ -697,12 +703,6 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                         </button>
                       </div>
 
-                      {passwordSavedToast && (
-                        <div className="pp-inline-notice is-success" role="status">
-                          Password updated successfully.
-                        </div>
-                      )}
-
                       {isChangingPassword && (
                         <form className="pp-password-drawer" onSubmit={handlePasswordSubmit}>
                           <div className="pp-drawer-fields">
@@ -711,6 +711,7 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                               <input
                                 type="password"
                                 className="pp-text-input"
+                                autoComplete="current-password"
                                 value={currentPassword}
                                 onChange={(e) => setCurrentPassword(e.target.value)}
                                 placeholder="Enter current password"
@@ -722,9 +723,26 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                               <input
                                 type="password"
                                 className="pp-text-input"
+                                autoComplete="new-password"
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
-                                placeholder="Minimum 10 characters"
+                                placeholder="Enter a new password"
+                                minLength={8}
+                                required
+                              />
+                              <small className="pp-password-hint">
+                                At least 8 characters, including uppercase, lowercase, and a number.
+                              </small>
+                            </label>
+                            <label className="pp-input-label">
+                              <span>Confirm new password</span>
+                              <input
+                                type="password"
+                                className="pp-text-input"
+                                autoComplete="new-password"
+                                value={confirmNewPassword}
+                                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                                placeholder="Re-enter your new password"
                                 minLength={8}
                                 required
                               />

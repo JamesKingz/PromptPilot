@@ -634,6 +634,13 @@
   border-color: var(--pp-ink-primary);
 }
 
+.pp-password-hint {
+  color: var(--pp-ink-muted);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
 .pp-drawer-actions {
   display: flex;
   justify-content: flex-end;

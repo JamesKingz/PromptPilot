@@ -1,23 +1,70 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import brandMark from '../../../Logos/pagelogo2.png'
 import googleIcon from '../../../Logos/icons/Google_Symbol_2.webp'
 import facebookIcon from '../../../Logos/icons/communication.png'
-import { forgotPassword, login as loginAccount, resendOtp, verifyLogin } from '../services/authApi'
+import { forgotPassword, login as loginAccount, resendOtp, resetPassword as completePasswordReset, verifyLogin } from '../services/authApi'
 import './login.css'
 
 type LoginProps = {
   onSwitchToRegister: () => void
   onAuthenticated?: (username?: string) => void
+  notice?: string
 }
 
-export function Login({ onSwitchToRegister, onAuthenticated }: LoginProps) {
+export function Login({ onSwitchToRegister, onAuthenticated, notice = '' }: LoginProps) {
+  const emailInputRef = useRef<HTMLInputElement>(null)
   const [showPassword, setShowPassword] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(notice)
   const [loading, setLoading] = useState(false)
   const [challengeId, setChallengeId] = useState('')
   const [otp, setOtp] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
+  const [resetChallengeId, setResetChallengeId] = useState('')
+  const [resetOtp, setResetOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+
+  const handleForgotPassword = async () => {
+    const email = emailInputRef.current?.value.trim()
+    if (!email) {
+      setStatus('Enter your email address first.')
+      return
+    }
+
+    setLoading(true)
+    setStatus('')
+    try {
+      const result = await forgotPassword(email)
+      setResetChallengeId(result.challengeId)
+      setResetOtp('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setStatus('If that account exists, a reset code has been sent. Enter it below.')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not send reset code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResetPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setLoading(true)
+    setStatus('')
+    try {
+      const result = await completePasswordReset(resetChallengeId, resetOtp, newPassword, confirmPassword)
+      setResetChallengeId('')
+      setResetOtp('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setStatus(result.message ?? 'Password reset. Sign in with your new password.')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not reset password.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -74,7 +121,7 @@ export function Login({ onSwitchToRegister, onAuthenticated }: LoginProps) {
             <form onSubmit={handleSubmit}>
               <label className="field">
                 <span>Email</span>
-                <input type="email" name="email" placeholder="you@example.com" required />
+                <input ref={emailInputRef} type="email" name="email" placeholder="you@example.com" required />
               </label>
 
               <label className="field">
@@ -98,19 +145,8 @@ export function Login({ onSwitchToRegister, onAuthenticated }: LoginProps) {
                 <button
                   type="button"
                   className="text-button"
-                  onClick={async () => {
-                    const email = (document.querySelector('input[name="email"]') as HTMLInputElement | null)?.value
-                    if (!email) {
-                      setStatus('Enter your email address first.')
-                      return
-                    }
-                    try {
-                      await forgotPassword(email)
-                      setStatus('If that account exists, a password reset code was sent.')
-                    } catch (error) {
-                      setStatus(error instanceof Error ? error.message : 'Could not send reset code.')
-                    }
-                  }}
+                  onClick={handleForgotPassword}
+                  disabled={loading}
                 >
                   Forgot password?
                 </button>
@@ -152,6 +188,60 @@ export function Login({ onSwitchToRegister, onAuthenticated }: LoginProps) {
                   }}
                 >
                   Resend code
+                </button>
+              </form>
+            )}
+
+            {resetChallengeId && (
+              <form className="otp-form" onSubmit={handleResetPassword}>
+                <label className="field">
+                  <span>Reset code</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="6-digit code"
+                    value={resetOtp}
+                    onChange={(event) => setResetOtp(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>New password</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Confirm new password</span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    required
+                  />
+                </label>
+                <button className="primary-button" type="submit" disabled={loading}>
+                  {loading ? 'Resetting password...' : 'Reset password'}
+                </button>
+                <button
+                  type="button"
+                  className="text-button otp-resend"
+                  onClick={() => {
+                    setResetChallengeId('')
+                    setStatus('')
+                  }}
+                >
+                  Cancel password reset
                 </button>
               </form>
             )}

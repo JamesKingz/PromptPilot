@@ -752,6 +752,12 @@
   white-space: pre-wrap;
 }
 
+.pp-copy-error {
+  margin: 0 0 10px;
+  color: #b54747;
+  font-size: 12px;
+}
+
 /* ========================
    Right Live Anatomy Card
    ======================== */

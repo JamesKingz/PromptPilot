@@ -82,6 +82,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [copyError, setCopyError] = useState<string>('');
 
   useEffect(() => {
     if (!showAccountMenu) return
@@ -260,13 +261,14 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
 
   const handleCopyPrompt = async () => {
     if (!generatedPrompt) return;
+    setCopied(false);
+    setCopyError('');
     try {
       await navigator.clipboard.writeText(generatedPrompt);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopyError('Could not access the clipboard. Check browser permissions and try again.');
     }
   };
 
@@ -591,6 +593,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({ username = 'the
                     </div>
                   </div>
 
+                  {copyError && <p className="pp-copy-error" role="status">{copyError}</p>}
                   <pre className="pp-output-pre">{generatedPrompt}</pre>
                 </section>
               )}

@@ -5,6 +5,7 @@ export const users = pgTable('users', {
   username: varchar('username', { length: 50 }).notNull().unique(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  tokenVersion: integer('token_version').notNull().default(0),
   emailVerified: boolean('email_verified').notNull().default(false),
   termsAccepted: boolean('terms_accepted').notNull().default(false),
   syncPrompts: boolean('sync_prompts').notNull().default(false),

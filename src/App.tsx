@@ -37,6 +37,7 @@ function App() {
   const [page, setPage] = useState<AppPage>(getInitialAuthPage)
   const [username, setUsername] = useState('there')
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [authNotice, setAuthNotice] = useState('')
   const [profilePicture, setProfilePicture] = useState<string>(() =>
     localStorage.getItem('promptpilot_profile_picture') || ''
   )
@@ -183,6 +184,7 @@ function App() {
   const openDashboard = (authenticatedUsername?: string) => {
     setUsername(authenticatedUsername?.trim() || 'there')
     setIsAuthenticated(true)
+    setAuthNotice('')
     setOutgoingPage(null)
     sessionStorage.setItem(ACTIVE_PAGE_KEY, 'dashboard')
     setPage('dashboard')
@@ -191,6 +193,16 @@ function App() {
 
   const showDashboardLogin = () => {
     setIsAuthenticated(false)
+    setAuthNotice('')
+    setOutgoingPage(null)
+    sessionStorage.removeItem(ACTIVE_PAGE_KEY)
+    setPage('login')
+    syncUrlPath('login')
+  }
+
+  const showPasswordChangedLogin = () => {
+    setIsAuthenticated(false)
+    setAuthNotice('Your password has been updated. Sign in again with your new password.')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
     setPage('login')
@@ -224,7 +236,7 @@ function App() {
 
   const renderPage = (pageName: AppPage) =>
     pageName === 'login'
-      ? <Login onSwitchToRegister={showRegistration} onAuthenticated={openDashboard} />
+      ? <Login onSwitchToRegister={showRegistration} onAuthenticated={openDashboard} notice={authNotice} />
       : pageName === 'registration'
         ? <Registration onSwitchToLogin={showLogin} onAuthenticated={openDashboard} />
         : pageName === 'dashboard'
@@ -239,6 +251,7 @@ function App() {
               username={username}
               onUsernameChanged={(nextUsername) => setUsername(nextUsername)}
               onLogout={showDashboardLogin}
+              onPasswordChanged={showPasswordChangedLogin}
               onOpenDashboard={openDashboardPage}
               profilePicture={profilePicture}
               onProfilePictureChanged={(picture) => {

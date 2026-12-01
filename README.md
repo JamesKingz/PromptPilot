@@ -45,6 +45,7 @@ Install the following before starting:
 - Node.js 20 or newer
 - npm
 - PostgreSQL
+- OpenSSL
 
 ## Installation
 
@@ -98,7 +99,7 @@ The default development provider is `file`. It writes OTP messages to:
 auth_server/.otp-mailbox.log
 ```
 
-The current OTP code is also printed in the server terminal.
+OTP codes are not printed in the server terminal. The file provider is rejected in production; configure SMTP or Resend before deploying.
 
 For SMTP delivery, set:
 
@@ -141,13 +142,35 @@ Use `db:push` carefully outside local development because it can alter the datab
 
 ## Running the Project
 
+Generate a self-signed certificate for local development:
+
+```bash
+mkdir -p .certs
+openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 365 \
+  -keyout .certs/localhost-key.pem \
+  -out .certs/localhost.pem \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+```
+
+The certificate and private key are local development files and are excluded from Git. Your browser may show a certificate warning; this self-signed certificate is for localhost testing only.
+
+Update the non-secret settings in `auth_server/.env` to match the HTTPS origin:
+
+```env
+FRONTEND_URL=https://localhost:5173
+ALLOWED_ORIGINS=https://localhost:5173
+COOKIE_SECURE=true
+COOKIE_SAMESITE=strict
+```
+
 Start the backend in one terminal:
 
 ```bash
 npm run dev:server
 ```
 
-The API will run at `http://localhost:5001`.
+The development API will run at `https://localhost:5001`.
 
 Start the frontend in a second terminal:
 
@@ -155,9 +178,9 @@ Start the frontend in a second terminal:
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Open `https://localhost:5173`.
 
-The Vite development server proxies `/api` requests to the Express server.
+The Vite development server proxies `/api` requests to the Express server over HTTPS. Both development servers bind to loopback and are not exposed to your LAN.
 
 ## Available Commands
 
@@ -197,7 +220,7 @@ The authentication server exposes the following main endpoints:
 - Set `NODE_ENV=production`.
 - Configure a production PostgreSQL database.
 - Use long, unique values for every secret.
-- Set `COOKIE_SECURE=true` when serving over HTTPS.
+- Set `COOKIE_SECURE=true` and `COOKIE_SAMESITE=strict`; production startup rejects weaker cookie settings.
 - Configure `FRONTEND_URL`, `ALLOWED_ORIGINS`, SMTP, or Resend.
 - Do not use the file OTP provider in production.
 - Build and serve the frontend and backend using your preferred deployment platform.

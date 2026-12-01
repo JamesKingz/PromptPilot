@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction, RequestHandler } from 'express'
 import { verifyAccessToken } from '../services/token.service'
-import { getMe } from '../services/auth.service'
+import { getMeWithTokenVersion } from '../services/auth.service'
+import { HttpError } from '../utils/http'
 
 declare global {
   namespace Express {
@@ -19,7 +20,10 @@ export const requireAuth: RequestHandler = (req: Request, res: Response, next: N
   }
   try {
     const payload = verifyAccessToken(token)
-    void getMe(payload.sub).then((user) => {
+    void getMeWithTokenVersion(payload.sub).then(({ user, tokenVersion }) => {
+      if (payload.tokenVersion !== tokenVersion) {
+        throw new HttpError(401, 'Password changed. Sign in again.', 'TOKEN_INVALID')
+      }
       req.auth = { sub: payload.sub, username: user.username, email: user.email }
       next()
     }).catch(next)

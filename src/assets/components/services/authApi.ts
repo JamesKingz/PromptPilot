@@ -86,6 +86,12 @@ export async function forgotPassword(email: string) {
   return request('/forgot-password', { email })
 }
 
+export async function resetPassword(challengeId: string, code: string, newPassword: string, confirmPassword: string) {
+  const data = await request('/reset-password', { challengeId, code, newPassword, confirmPassword })
+  accessToken = null
+  return data
+}
+
 export async function logout() {
   try {
     await request('/logout', {})
@@ -99,7 +105,9 @@ export async function updateUsername(username: string) {
 }
 
 export async function changePassword(currentPassword: string, newPassword: string, confirmPassword: string) {
-  return request('/account/change-password', { currentPassword, newPassword, confirmPassword }, 'POST')
+  const data = await request('/account/change-password', { currentPassword, newPassword, confirmPassword }, 'POST')
+  accessToken = null
+  return data
 }
 
 export async function updatePromptHistory(enabled: boolean, retentionDays: number) {

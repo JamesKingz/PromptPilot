@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import jwt from 'jsonwebtoken'
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { db } from '../db'
-import { refreshTokens } from '../db/schema'
+import { refreshTokens, users } from '../db/schema'
 import { env } from '../config/env'
 import { HttpError } from '../utils/http'
 
@@ -12,13 +12,23 @@ export type AccessPayload = {
   email: string
   tokenType: 'access'
   jti: string
+  tokenVersion: number
 }
 
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex')
 
-export function signAccessToken(user: { id: string; username: string; email: string }) {
+type TokenUser = { id: string; username: string; email: string; tokenVersion: number }
+
+export function signAccessToken(user: TokenUser) {
   return jwt.sign(
-    { sub: user.id, username: user.username, email: user.email, tokenType: 'access', jti: crypto.randomUUID() },
+    {
+      sub: user.id,
+      username: user.username,
+      email: user.email,
+      tokenType: 'access',
+      jti: crypto.randomUUID(),
+      tokenVersion: user.tokenVersion,
+    },
     env.jwtSecret,
     { expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'], issuer: 'promptpilot', audience: 'promptpilot-web' },
   )
@@ -30,10 +40,17 @@ export function verifyAccessToken(token: string): AccessPayload {
       issuer: 'promptpilot',
       audience: 'promptpilot-web',
     }) as AccessPayload
-    if (payload.tokenType !== 'access' || !payload.sub || !payload.jti) {
+    const tokenVersion = payload.tokenVersion ?? 0
+    if (
+      payload.tokenType !== 'access' ||
+      !payload.sub ||
+      !payload.jti ||
+      !Number.isSafeInteger(tokenVersion) ||
+      tokenVersion < 0
+    ) {
       throw new HttpError(401, 'Invalid access token', 'TOKEN_INVALID')
     }
-    return payload
+    return { ...payload, tokenVersion }
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       throw new HttpError(401, 'Token expired', 'TOKEN_EXPIRED')
@@ -44,12 +61,20 @@ export function verifyAccessToken(token: string): AccessPayload {
 }
 
 export async function issueRefreshToken(
-  user: { id: string; username: string; email: string },
+  user: TokenUser,
   options: { rememberMe: boolean; userAgent?: string; ipAddress?: string },
 ) {
   const id = crypto.randomUUID()
   const familyId = crypto.randomUUID()
-  const payload = { sub: user.id, username: user.username, email: user.email, tokenType: 'refresh', jti: id, familyId }
+  const payload = {
+    sub: user.id,
+    username: user.username,
+    email: user.email,
+    tokenType: 'refresh',
+    jti: id,
+    familyId,
+    tokenVersion: user.tokenVersion,
+  }
   const token = jwt.sign(payload, env.jwtRefreshSecret, {
     expiresIn: (options.rememberMe ? '30d' : env.jwtRefreshExpiresIn) as jwt.SignOptions['expiresIn'],
     issuer: 'promptpilot',
@@ -101,7 +126,20 @@ export async function refreshAccessToken(
     throw new HttpError(401, 'Refresh token expired', 'REFRESH_EXPIRED')
   }
 
-  const user = { id: decoded.sub, username: String(decoded.username), email: String(decoded.email) }
+  const tokenVersion = decoded.tokenVersion ?? 0
+  if (!Number.isSafeInteger(tokenVersion) || tokenVersion < 0) {
+    throw new HttpError(401, 'Invalid refresh token', 'REFRESH_INVALID')
+  }
+  const [user] = await db.select({
+    id: users.id,
+    username: users.username,
+    email: users.email,
+    tokenVersion: users.tokenVersion,
+    isActive: users.isActive,
+  }).from(users).where(eq(users.id, decoded.sub)).limit(1)
+  if (!user || !user.isActive || user.tokenVersion !== tokenVersion) {
+    throw new HttpError(401, 'Invalid refresh token', 'REFRESH_INVALID')
+  }
   const accessToken = signAccessToken(user)
   const replacement = await issueRefreshTokenInFamily(user, stored.familyId, stored.rememberMe, metadata)
   await db.update(refreshTokens).set({
@@ -112,14 +150,22 @@ export async function refreshAccessToken(
 }
 
 async function issueRefreshTokenInFamily(
-  user: { id: string; username: string; email: string },
+  user: TokenUser,
   familyId: string,
   rememberMe: boolean,
   metadata: { userAgent?: string; ipAddress?: string },
 ) {
   const id = crypto.randomUUID()
   const token = jwt.sign(
-    { sub: user.id, username: user.username, email: user.email, tokenType: 'refresh', jti: id, familyId },
+    {
+      sub: user.id,
+      username: user.username,
+      email: user.email,
+      tokenType: 'refresh',
+      jti: id,
+      familyId,
+      tokenVersion: user.tokenVersion,
+    },
     env.jwtRefreshSecret,
     { expiresIn: (rememberMe ? '30d' : env.jwtRefreshExpiresIn) as jwt.SignOptions['expiresIn'], issuer: 'promptpilot', audience: 'promptpilot-web' },
   )

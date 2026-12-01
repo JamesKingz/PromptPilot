@@ -21,6 +21,7 @@ auth_server/.otp-mailbox.log
 .envrc
 
 # Authentication artifacts
+.certs/
 *.pem
 *.key
 *.p12

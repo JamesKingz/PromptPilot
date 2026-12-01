@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { and, eq, isNull, gt, or } from 'drizzle-orm'
+import { and, eq, isNull, gt, or, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { users, passwordResetTokens, refreshTokens } from '../db/schema'
 import { HttpError } from '../utils/http'
@@ -109,8 +109,13 @@ export async function verifyLogin(challengeId: string, code: string, rememberMe:
 export async function forgotPassword(emailInput: string, metadata: { ipAddress?: string; userAgent?: string }) {
   const email = normalizeEmail(emailInput)
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1)
-  if (user) await createOtp(user.id, user.email, 'password_reset', metadata)
-  return { message: 'If that account exists, a verification code has been sent.' }
+  const challenge = user
+    ? await createOtp(user.id, user.email, 'password_reset', metadata)
+    : { challengeId: crypto.randomUUID() }
+  return {
+    message: 'If that account exists, a verification code has been sent.',
+    challengeId: challenge.challengeId,
+  }
 }
 
 export async function resetPassword(challengeId: string, code: string, newPassword: string, confirmPassword: string) {
@@ -119,18 +124,33 @@ export async function resetPassword(challengeId: string, code: string, newPasswo
   if (!passwordResult.success) throw new HttpError(400, passwordResult.error.issues[0].message)
   const challenge = await verifyOtp(challengeId, code)
   if (challenge.purpose !== 'password_reset' || !challenge.userId) throw new HttpError(400, 'Invalid verification purpose')
+  const userId = challenge.userId
   const passwordHash = await bcrypt.hash(newPassword, env.bcryptSaltRounds)
+  const now = new Date()
   await db.transaction(async (tx) => {
-    await tx.update(users).set({ passwordHash, failedLoginAttempts: 0, lockedUntil: null, updatedAt: new Date() })
-      .where(eq(users.id, challenge.userId!))
+    const [updatedUser] = await tx.update(users).set({
+      passwordHash,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      tokenVersion: sql`${users.tokenVersion} + 1`,
+      updatedAt: now,
+    }).where(eq(users.id, userId)).returning({ id: users.id })
+    if (!updatedUser) throw new HttpError(404, 'Account unavailable')
+    await tx.update(refreshTokens).set({ revokedAt: now })
+      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
   })
   return { message: 'Password reset successful' }
 }
 
 export async function getMe(userId: string) {
+  const result = await getMeWithTokenVersion(userId)
+  return result.user
+}
+
+export async function getMeWithTokenVersion(userId: string) {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
   if (!user || !user.isActive) throw new HttpError(401, 'Account unavailable')
-  return publicUser(user)
+  return { user: publicUser(user), tokenVersion: user.tokenVersion }
 }
 
 export async function updateUsername(userId: string, usernameInput: string) {
@@ -158,9 +178,16 @@ export async function changePassword(userId: string, currentPassword: string, ne
   const valid = await bcrypt.compare(currentPassword, user.passwordHash)
   if (!valid) throw new HttpError(401, 'Current password is incorrect')
   const passwordHash = await bcrypt.hash(newPassword, env.bcryptSaltRounds)
-  await db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId))
-  await db.update(refreshTokens).set({ revokedAt: new Date() })
-    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+  const now = new Date()
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({
+      passwordHash,
+      tokenVersion: sql`${users.tokenVersion} + 1`,
+      updatedAt: now,
+    }).where(eq(users.id, userId))
+    await tx.update(refreshTokens).set({ revokedAt: now })
+      .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+  })
   return { message: 'Password updated. Sign in on your devices again.' }
 }
 

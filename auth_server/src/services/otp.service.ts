@@ -61,7 +61,6 @@ async function deliverOtp(email: string, code: string, purpose: OtpPurpose) {
       subject,
       text,
     })}\n`, 'utf8')
-    console.info(`[PromptPilot OTP] ${email}: ${code}`)
   } else {
     throw new HttpError(503, 'Email delivery is not configured', 'EMAIL_PROVIDER_MISSING')
   }

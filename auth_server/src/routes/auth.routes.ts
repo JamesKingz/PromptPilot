@@ -130,6 +130,7 @@ router.post('/reset-password', otpLimiter, asyncHandler(async (req: Request, res
     String(req.body.newPassword ?? ''),
     String(req.body.confirmPassword ?? ''),
   )
+  clearRefreshCookie(res)
   res.json(result)
 }))
 
@@ -145,6 +146,7 @@ router.post('/account/change-password', requireAuth, authLimiter, asyncHandler(a
     String(req.body.newPassword ?? ''),
     String(req.body.confirmPassword ?? ''),
   )
+  clearRefreshCookie(res)
   res.json(result)
 }))
 
