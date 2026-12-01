@@ -1,0 +1,33 @@
+.pp-theme-quick-toggle {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid var(--pp-border);
+  border-radius: 50%;
+  background: var(--pp-card-bg);
+  color: var(--pp-ink-secondary);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.pp-theme-quick-toggle:hover {
+  transform: translateY(-1px);
+  border-color: var(--pp-border-strong);
+  color: var(--pp-ink-primary);
+}
+
+.pp-theme-quick-toggle:focus-visible {
+  outline: 3px solid var(--pp-accent);
+  outline-offset: 3px;
+}
+
+.pp-theme-quick-toggle svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
