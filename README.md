@@ -1,8 +1,6 @@
 # PromptPilot
 
-Currently,
-
-The project provides a responsive login and account-registration experience, with secure session handling and email-based one-time password (OTP) verification, it includes a React frontend and an Express API backed by PostgreSQL. Users can create an account, verify their email, sign in with an OTP, reset a forgotten password, and maintain a refresh session.
+PromptPilot is a React frontend with an Express API backed by PostgreSQL. Users can create an account, verify their email, sign in with an OTP, reset a forgotten password, and maintain a refresh session. The app also saves generated conversations to the signed-in user's account so they can return to them later.
 
 ## Features
 
@@ -10,12 +8,31 @@ The project provides a responsive login and account-registration experience, wit
 - Email and password validation
 - Registration and login OTP verification
 - Forgot-password flow
+- Account-scoped recent conversation history
+- Continue, favorite, and delete saved conversations
+- Private mode to keep a conversation out of account history
+- Configurable history retention, history download, and clear-history controls
 - Password hashing with bcrypt
 - JWT access tokens and HTTP-only refresh cookies
 - CSRF and origin protection
 - Login and OTP rate limiting
 - PostgreSQL storage through Drizzle ORM
 - OTP delivery through a local mailbox log, SMTP, or Resend
+
+## Conversation History & Privacy
+
+When Prompt history is enabled, generated conversations are saved to the signed-in account and can be reopened from **Recent Conversations**. New accounts have history enabled by default, but users can opt out during registration or turn it off later in Settings. All history requests are authenticated and scoped to the current account.
+
+- Use **Private conversation** in the composer to keep that conversation out of account history. Previously saved conversations are not removed by Private mode.
+- Favorite a conversation to exempt it from automatic expiry. Other conversations expire after the retention period selected in Settings.
+- Delete individual conversations, clear all history (including favorites), or download history as a `.txt` file from Settings.
+- Turning Prompt history off stops new saves; it does not clear conversations already saved.
+
+The conversation-history table is added by the `0003_Prompt_conversation_log` migration. Apply database migrations before running the updated app:
+
+```bash
+npm run db:migrate
+```
 
 ## Tech Stack
 
@@ -29,11 +46,11 @@ The project provides a responsive login and account-registration experience, wit
 
 ```text
 src/                   React frontend
-src/assets/components/ Login and registration components
+src/assets/components/ Login, registration, dashboard, settings, and conversation UI
 auth_server/src/       Express authentication server
 auth_server/src/routes Authentication API routes
 auth_server/src/services
-                       Authentication, OTP, and token services
+                       Authentication, OTP, token, and conversation-history services
 auth_server/src/db/    Database schema and migration setup
 auth_server/drizzle/   Generated SQL migrations
 ```
@@ -174,7 +191,7 @@ The Vite development server proxies `/api` requests to the Express server over H
 | --- | --- |
 | `npm run dev` | Start the React frontend |
 | `npm run dev:server` | Start the backend with file watching |
-| `npm run build` | Build the frontend |
+| `npm run build` | Type-check and build the frontend |
 | `npm run build:server` | Compile the backend |
 | `npm run start:server` | Run the compiled backend |
 | `npm run lint` | Run ESLint |
@@ -200,6 +217,13 @@ The authentication server exposes the following main endpoints:
 - `GET /api/auth/me` - Get the authenticated user
 - `POST /api/auth/refresh` - Refresh an access token
 - `POST /api/auth/logout` - Revoke the refresh session
+- `PATCH /api/auth/account/history` - Update history and retention preferences
+- `GET /api/auth/conversations` - List the authenticated user's conversations
+- `POST /api/auth/conversations` - Save a conversation
+- `PATCH /api/auth/conversations/:conversationId` - Append a prompt and response
+- `PATCH /api/auth/conversations/:conversationId/favorite` - Update favorite status
+- `DELETE /api/auth/conversations/:conversationId` - Delete one conversation
+- `DELETE /api/auth/conversations` - Clear the authenticated user's history
 
 ## Production Notes
 

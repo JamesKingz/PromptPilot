@@ -1,9 +1,9 @@
 import crypto from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { and, eq, isNull, gt, or, sql } from 'drizzle-orm'
+import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import { db } from '../db'
-import { users, passwordResetTokens, refreshTokens } from '../db/schema'
+import { users, promptConversations, refreshTokens } from '../db/schema'
 import { HttpError } from '../utils/http'
 import { createOtp, verifyOtp } from './otp.service'
 import { issueRefreshToken, signAccessToken } from './token.service'
@@ -52,6 +52,8 @@ export async function register(input: {
     passwordHash,
     termsAccepted: true,
     syncPrompts: input.syncPrompts,
+    promptHistoryEnabled: input.syncPrompts,
+    promptRetentionDays: input.syncPrompts ? 30 : 0,
   }).returning()
   const challenge = await createOtp(user.id, email, 'registration', metadata)
   return { message: 'Account created. Verify your email to continue.', requiresOtp: true, ...challenge }
@@ -195,13 +197,25 @@ export async function updatePromptHistory(userId: string, enabled: boolean, rete
   if (![-1, 7, 30, 90].includes(retentionDays)) {
     throw new HttpError(400, 'Invalid history retention period')
   }
-  const [user] = await db.update(users).set({
-    promptHistoryEnabled: enabled,
-    promptRetentionDays: enabled ? retentionDays : 0,
-    updatedAt: new Date(),
-  }).where(eq(users.id, userId)).returning()
-  if (!user) throw new HttpError(404, 'Account unavailable')
-  return publicUser(user)
+  return db.transaction(async (tx) => {
+    const [user] = await tx.update(users).set({
+      promptHistoryEnabled: enabled,
+      syncPrompts: enabled,
+      promptRetentionDays: enabled ? retentionDays : 0,
+      updatedAt: new Date(),
+    }).where(eq(users.id, userId)).returning()
+    if (!user) throw new HttpError(404, 'Account unavailable')
+
+    if (enabled) {
+      await tx.update(promptConversations).set({
+        expiresAt: retentionDays === -1
+          ? null
+          : sql`${promptConversations.updatedAt} + (${retentionDays} * interval '1 day')`,
+      }).where(eq(promptConversations.userId, userId))
+    }
+
+    return publicUser(user)
+  })
 }
 
 export async function deleteAccount(userId: string, password: string) {
@@ -210,6 +224,7 @@ export async function deleteAccount(userId: string, password: string) {
   const valid = await bcrypt.compare(password, user.passwordHash)
   if (!valid) throw new HttpError(401, 'Password is incorrect')
   await db.transaction(async (tx) => {
+    await tx.delete(promptConversations).where(eq(promptConversations.userId, userId))
     await tx.update(refreshTokens).set({ revokedAt: new Date() })
       .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
     await tx.update(users).set({

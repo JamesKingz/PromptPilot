@@ -5,7 +5,9 @@ import defaultAvatar from '../../default-avatar.svg';
 import { MobileAppHeader } from '../mobile-app-header/MobileAppHeader';
 import {
   changePassword,
+  clearPromptConversations,
   deleteAccount,
+  getPromptConversations,
   getMe,
   getSessions,
   logout,
@@ -110,6 +112,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   const [retentionDays, setRetentionDays] = useState<string>('30');
   const [confirmClearHistory, setConfirmClearHistory] = useState<boolean>(false);
   const [historyClearedToast, setHistoryClearedToast] = useState<boolean>(false);
+  const [historyActionError, setHistoryActionError] = useState<string>('');
+  const [isHistorySettingsPending, setIsHistorySettingsPending] = useState<boolean>(false);
 
   // Close transient settings actions on Escape
   useEffect(() => {
@@ -137,16 +141,12 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
       setEmail(result.user.email)
       setHistoryEnabled(result.user.promptHistoryEnabled)
       setRetentionDays(String(result.user.promptRetentionDays || 30))
-    }).catch(() => undefined)
+    }).catch((error) => {
+      setHistoryActionError(error instanceof Error ? error.message : 'Prompt history settings could not be loaded.')
+    })
 
     void getSessions().then((result) => {
-      setSessions(result.sessions.map((session: {
-        id: string
-        isCurrent: boolean
-        userAgent?: string
-        ipAddress?: string
-        expiresAt: string
-      }) => ({
+      setSessions(result.sessions.map((session) => ({
         id: session.id,
         badge: session.isCurrent ? 'T' : 'D',
         name: session.userAgent?.slice(0, 42) || 'Browser session',
@@ -291,28 +291,63 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
     setSessions((prev) => prev.filter((session) => session.isCurrent));
   };
 
-  const handleClearRecentHistory = () => {
+  const saveHistorySettings = async (
+    enabled: boolean,
+    nextRetentionDays: string,
+    previousEnabled: boolean,
+    previousRetentionDays: string,
+  ) => {
+    setHistoryActionError('');
+    setIsHistorySettingsPending(true);
+    try {
+      await updatePromptHistory(enabled, Number(nextRetentionDays));
+    } catch (error) {
+      setHistoryEnabled(previousEnabled);
+      setRetentionDays(previousRetentionDays);
+      setHistoryActionError(error instanceof Error ? error.message : 'Prompt history settings could not be saved.')
+    } finally {
+      setIsHistorySettingsPending(false);
+    }
+  };
+
+  const handleClearRecentHistory = async () => {
     if (!confirmClearHistory) {
       setConfirmClearHistory(true);
       return;
     }
-    localStorage.removeItem('promptpilot_prompt_history')
-    setConfirmClearHistory(false);
-    setHistoryClearedToast(true);
-    setTimeout(() => setHistoryClearedToast(false), 2600);
+    setHistoryActionError('');
+    try {
+      await clearPromptConversations()
+      setConfirmClearHistory(false);
+      setHistoryClearedToast(true);
+      setTimeout(() => setHistoryClearedToast(false), 2600);
+    } catch (error) {
+      setHistoryActionError(error instanceof Error ? error.message : 'Recent history could not be cleared.')
+    }
   };
 
-  const handleDownloadHistory = () => {
-    const history = JSON.parse(localStorage.getItem('promptpilot_prompt_history') || '[]') as string[]
-    const blob = new Blob([history.join('\n\n')], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'promptpilot-history.txt'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+  const handleDownloadHistory = async () => {
+    setHistoryActionError('');
+    try {
+      const history = await getPromptConversations()
+      const text = history.conversations.map((conversation) => [
+        `${conversation.title} (${conversation.agent})`,
+        ...conversation.turns.map((turn) =>
+          `${turn.role === 'user' ? username : 'PromptPilot'}: ${turn.content}`
+        ),
+      ].join('\n\n')).join('\n\n---\n\n')
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'promptpilot-history.txt'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setHistoryActionError(error instanceof Error ? error.message : 'History could not be downloaded.')
+    }
   };
 
   const cropBaseScale = Math.max(200 / cropNaturalSize.w, 200 / cropNaturalSize.h);
@@ -860,10 +895,13 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                         role="switch"
                         aria-label="Prompt history"
                         aria-checked={historyEnabled}
+                        disabled={isHistorySettingsPending}
                         onClick={() => {
                           const enabled = !historyEnabled
+                          const previousEnabled = historyEnabled
+                          const previousRetentionDays = retentionDays
                           setHistoryEnabled(enabled)
-                          void updatePromptHistory(enabled, Number(retentionDays)).catch(() => setHistoryEnabled(!enabled))
+                          void saveHistorySettings(enabled, retentionDays, previousEnabled, previousRetentionDays)
                         }}
                       >
                         <span className="pp-switch-track" aria-hidden="true">
@@ -874,7 +912,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                     </div>
 
                     <p className="pp-body-copy">
-                      Recent prompts and conversations sync to your account while history is enabled.
+                      Conversations are saved to your account while history is on. Use Private mode in the composer to
+                      keep an individual conversation out of history.
                     </p>
 
                     <div className="pp-retention-block">
@@ -887,10 +926,18 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                           className="pp-select"
                           value={retentionDays}
                           onChange={(e) => {
-                            setRetentionDays(e.target.value)
-                            void updatePromptHistory(historyEnabled, Number(e.target.value)).catch(() => undefined)
+                            const nextRetentionDays = e.target.value
+                            const previousEnabled = historyEnabled
+                            const previousRetentionDays = retentionDays
+                            setRetentionDays(nextRetentionDays)
+                            void saveHistorySettings(
+                              historyEnabled,
+                              nextRetentionDays,
+                              previousEnabled,
+                              previousRetentionDays,
+                            )
                           }}
-                          disabled={!historyEnabled}
+                          disabled={!historyEnabled || isHistorySettingsPending}
                         >
                           <option value="7">7 days</option>
                           <option value="30">30 days</option>
@@ -916,9 +963,11 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                     </div>
 
                     <div className="pp-saved-files-block">
-                      <h3 className="pp-sub-heading">Saved prompt files</h3>
+                      <h3 className="pp-sub-heading">History retention</h3>
                       <p className="pp-body-copy">
-                        Saved <code>.txt</code> files stay in your library until you delete them.
+                        Favorites stay saved until you delete them. Other conversations expire after the selected period.
+                        Turning history off stops new saves but does not delete existing conversations. Save .txt downloads
+                        a copy to your device.
                       </p>
                     </div>
 
@@ -928,7 +977,9 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                         className={`pp-danger-soft-btn ${confirmClearHistory ? 'is-confirming' : ''}`}
                         onClick={handleClearRecentHistory}
                       >
-                        {confirmClearHistory ? 'Click again to confirm clear' : 'Clear recent history'}
+                        {confirmClearHistory
+                          ? 'Click again to delete all conversations and favorites'
+                          : 'Clear recent history'}
                       </button>
 
                       <button type="button" className="pp-outline-action-btn" onClick={handleDownloadHistory}>
@@ -976,6 +1027,11 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                     {historyClearedToast && (
                       <div className="pp-inline-notice is-neutral" role="status">
                         Recent prompt history cleared.
+                      </div>
+                    )}
+                    {historyActionError && (
+                      <div className="pp-inline-notice is-neutral" role="alert">
+                        {historyActionError}
                       </div>
                     )}
 

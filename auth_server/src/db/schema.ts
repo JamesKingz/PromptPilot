@@ -1,4 +1,11 @@
-import { boolean, index, integer, pgTable, timestamp, uuid, varchar, text } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, timestamp, uuid, varchar, text } from 'drizzle-orm/pg-core'
+
+type StoredConversationTurn = {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  createdAt: number
+}
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -64,3 +71,18 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   usedAt: timestamp('used_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
+
+export const promptConversations = pgTable('prompt_conversations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: varchar('title', { length: 120 }).notNull(),
+  agent: varchar('agent', { length: 20 }).$type<'Coding' | 'Research' | 'Image'>().notNull(),
+  isFavorite: boolean('is_favorite').notNull().default(false),
+  turns: jsonb('turns').$type<StoredConversationTurn[]>().notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+}, (table) => [
+  index('prompt_conversations_user_updated_idx').on(table.userId, table.updatedAt),
+  index('prompt_conversations_expiry_idx').on(table.expiresAt),
+])

@@ -49,6 +49,7 @@ function App() {
   const [username, setUsername] = useState('there')
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
+  const [privateConversation, setPrivateConversation] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
   const [profilePicture, setProfilePicture] = useState<string>(() =>
     localStorage.getItem('promptpilot_profile_picture') || ''
@@ -207,6 +208,7 @@ function App() {
   }
 
   const openDashboard = (user: { id: string; username: string }) => {
+    setPrivateConversation(false)
     setUserId(user.id)
     setUsername(user.username.trim() || 'there')
     setTheme(getUserTheme(user.id))
@@ -223,6 +225,7 @@ function App() {
     setHasPlayedAuthIntro(false)
     setIsAuthenticated(false)
     setUserId(null)
+    setPrivateConversation(false)
     setAuthNotice('')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
@@ -235,6 +238,7 @@ function App() {
     setHasPlayedAuthIntro(false)
     setIsAuthenticated(false)
     setUserId(null)
+    setPrivateConversation(false)
     setAuthNotice('Your password has been updated. Sign in again with your new password.')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
@@ -281,6 +285,8 @@ function App() {
               profilePicture={profilePicture}
               theme={theme}
               onThemeChanged={handleThemeChange}
+              privateConversation={privateConversation}
+              onPrivateConversationChanged={setPrivateConversation}
             />
           : <PromptPilotSettings
               username={username}

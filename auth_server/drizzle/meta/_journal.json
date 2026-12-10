@@ -22,6 +22,13 @@
       "when": 1796119052826,
       "tag": "token-version-tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796903148588,
+      "tag": "0003_Prompt_conversation_log",
+      "breakpoints": true
     }
   ]
 }

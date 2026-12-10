@@ -1,10 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import './dashboard.css';
-import { logout } from '../services/authApi';
+import {
+  appendPromptConversation,
+  createPromptConversation,
+  deletePromptConversation,
+  getPromptConversations,
+  logout,
+  updatePromptConversationFavorite,
+} from '../services/authApi';
 import brandMark from '../../../Logos/pagelogo2.png';
 import defaultAvatar from '../../default-avatar.svg';
 import { MobileAppHeader } from '../mobile-app-header/MobileAppHeader';
 import { QuickThemeToggle } from '../quick-theme-toggle/QuickThemeToggle';
+import { RecentConversations } from '../recent-conversations/RecentConversations';
+import type { PromptConversation } from '../recent-conversations/conversationTypes';
 
 type AgentType = 'Coding' | 'Research' | 'Image';
 
@@ -74,6 +83,8 @@ type DashboardProps = {
   profilePicture?: string;
   theme?: 'light' | 'dark' | 'system';
   onThemeChanged?: (theme: 'light' | 'dark' | 'system', origin?: { x: number; y: number }) => void;
+  privateConversation: boolean;
+  onPrivateConversationChanged: (enabled: boolean) => void;
 };
 
 export const PromptPilotDashboard: React.FC<DashboardProps> = ({
@@ -83,9 +94,18 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
   profilePicture = '',
   theme = 'light',
   onThemeChanged,
+  privateConversation,
+  onPrivateConversationChanged,
 }) => {
   const [activeNav, setActiveNav] = useState<string>('new-prompt');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+  const [conversations, setConversations] = useState<PromptConversation[]>([]);
+  const [historyEnabled, setHistoryEnabled] = useState<boolean>(true);
+  const [isLoadingConversations, setIsLoadingConversations] = useState<boolean>(true);
+  const [conversationLoadError, setConversationLoadError] = useState<string>('');
+  const [conversationSaveError, setConversationSaveError] = useState<string>('');
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [ideaText, setIdeaText] = useState<string>(STARTER_TEMPLATES[0].sampleText);
   const [previousDraft, setPreviousDraft] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState<boolean>(false);
@@ -94,6 +114,39 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [copyError, setCopyError] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    void getPromptConversations().then((history) => {
+      if (!active) return;
+      setConversations(history.conversations);
+      setHistoryEnabled(history.historyEnabled);
+      setConversationLoadError('');
+    }).catch((error) => {
+      if (!active) return;
+      setConversationLoadError(error instanceof Error ? error.message : 'Recent conversations could not be loaded.');
+    }).finally(() => {
+      if (active) setIsLoadingConversations(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRetryLoadConversations = async () => {
+    setIsLoadingConversations(true);
+    try {
+      const history = await getPromptConversations();
+      setConversations(history.conversations);
+      setHistoryEnabled(history.historyEnabled);
+      setConversationLoadError('');
+    } catch (error) {
+      setConversationLoadError(error instanceof Error ? error.message : 'Recent conversations could not be loaded.');
+    } finally {
+      setIsLoadingConversations(false);
+    }
+  };
 
   // Live Prompt Anatomy & Agent Detection
   const { signals, detectedAgent, readinessCount } = useMemo(() => {
@@ -206,38 +259,114 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
 
   const handleGenerate = () => {
     const raw = ideaText.trim();
-    if (!raw) return;
+    if (!raw || isGenerating) return;
 
     setIsGenerating(true);
     setCopied(false);
+    setConversationSaveError('');
 
     setTimeout(() => {
-      const roleLine = signals.find((s) => s.key === 'role')?.detected
-        ? 'Derived directly from your specified persona.'
-        : activeAgent === 'Coding'
-          ? 'Act as a senior frontend architect and product designer.'
-          : activeAgent === 'Research'
-            ? 'Act as a principal research analyst and executive strategist.'
-            : 'Act as an editorial art director and commercial photographer.';
+      void (async () => {
+        const roleLine = signals.find((s) => s.key === 'role')?.detected
+          ? 'Derived directly from your specified persona.'
+          : activeAgent === 'Coding'
+            ? 'Act as a senior frontend architect and product designer.'
+            : activeAgent === 'Research'
+              ? 'Act as a principal research analyst and executive strategist.'
+              : 'Act as an editorial art director and commercial photographer.';
 
-      const structured = [
-        `### ROLE`,
-        roleLine,
-        ``,
-        `### OBJECTIVE & CONTEXT`,
-        raw,
-        ``,
-        `### EXECUTION REQUIREMENTS (${activeAgent.toUpperCase()} AGENT)`,
-        activeAgent === 'Coding'
-          ? `- Deliver clean, semantic, responsive code with clear visual hierarchy.\n- Prioritize mobile ergonomics, scannable value propositions, and trustworthy UI patterns.`
-          : activeAgent === 'Research'
-            ? `- Structure findings with clear headings, evidence-backed trade-offs, and concise takeaways.\n- Avoid filler; highlight actionable strategic implications.`
-            : `- Specify lens choice, natural lighting direction, material textures, and color palette.\n- Maintain editorial restraint and realistic depth of field.`,
-      ].join('\n');
+        const structured = [
+          `### ROLE`,
+          roleLine,
+          ``,
+          `### OBJECTIVE & CONTEXT`,
+          raw,
+          ``,
+          `### EXECUTION REQUIREMENTS (${activeAgent.toUpperCase()} AGENT)`,
+          activeAgent === 'Coding'
+            ? `- Deliver clean, semantic, responsive code with clear visual hierarchy.\n- Prioritize mobile ergonomics, scannable value propositions, and trustworthy UI patterns.`
+            : activeAgent === 'Research'
+              ? `- Structure findings with clear headings, evidence-backed trade-offs, and concise takeaways.\n- Avoid filler; highlight actionable strategic implications.`
+              : `- Specify lens choice, natural lighting direction, material textures, and color palette.\n- Maintain editorial restraint and realistic depth of field.`,
+        ].join('\n');
 
-      setGeneratedPrompt(structured);
-      setIsGenerating(false);
+        setGeneratedPrompt(structured);
+        const turns = [
+          { role: 'user' as const, content: raw },
+          { role: 'assistant' as const, content: structured },
+        ];
+
+        try {
+          if (privateConversation) {
+            setActiveConversationId(null);
+            setConversationSaveError('Private mode is on. This conversation was not saved.');
+          } else if (!historyEnabled) {
+            setActiveConversationId(null);
+            setConversationSaveError('Prompt history is off. This conversation was not saved.');
+          } else {
+            const conversation = activeConversationId
+              ? await appendPromptConversation(activeConversationId, activeAgent, turns)
+              : await createPromptConversation(activeAgent, turns);
+            setConversations((previous) => [
+              conversation,
+              ...previous.filter((item) => item.id !== conversation.id),
+            ]);
+            setActiveConversationId(conversation.id);
+            setSelectedConversationId(conversation.id);
+            setConversationSaveError('');
+          }
+        } catch (error) {
+          setConversationSaveError(
+            error instanceof Error
+              ? `Prompt generated, but it could not be saved to recent conversations: ${error.message}`
+              : 'Prompt generated, but it could not be saved to recent conversations.'
+          );
+          setActiveConversationId(null);
+        } finally {
+          setIsGenerating(false);
+        }
+      })();
     }, 320);
+  };
+
+  const handleOpenRecent = () => {
+    setActiveNav('recent');
+    setMobileNavOpen(false);
+    setSelectedConversationId((current) =>
+      conversations.some((conversation) => conversation.id === current)
+        ? current
+        : conversations[0]?.id ?? null
+    );
+  };
+
+  const handleContinueConversation = (conversation: PromptConversation) => {
+    const latestUserTurn = [...conversation.turns].reverse().find((turn) => turn.role === 'user');
+    const latestAssistantTurn = [...conversation.turns].reverse().find((turn) => turn.role === 'assistant');
+    if (latestUserTurn) setIdeaText(latestUserTurn.content);
+    setGeneratedPrompt(latestAssistantTurn?.content ?? null);
+    setSelectedAgentOverride(conversation.agent);
+    setActiveConversationId(conversation.id);
+    setSelectedConversationId(conversation.id);
+    setActiveNav('new-prompt');
+    setMobileNavOpen(false);
+  };
+
+  const handleToggleFavorite = async (conversationId: string, isFavorite: boolean) => {
+    const result = await updatePromptConversationFavorite(conversationId, isFavorite);
+    setConversations((previous) => result.conversation
+      ? [result.conversation, ...previous.filter((item) => item.id !== conversationId)]
+      : previous.filter((item) => item.id !== conversationId));
+    if (result.removed && selectedConversationId === conversationId) {
+      setSelectedConversationId(null);
+      setActiveConversationId(null);
+    }
+  };
+
+  const handleDeleteConversation = async (conversationId: string) => {
+    await deletePromptConversation(conversationId);
+    setConversations((previous) => previous.filter((item) => item.id !== conversationId));
+    if (selectedConversationId === conversationId) setSelectedConversationId(null);
+    if (activeConversationId === conversationId) setActiveConversationId(null);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -313,6 +442,9 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
               onClick={() => {
                 setActiveNav('new-prompt')
                 setMobileNavOpen(false)
+                setActiveConversationId(null)
+                setSelectedConversationId(null)
+                setGeneratedPrompt(null)
               }}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -323,10 +455,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
             <button
               type="button"
               className={`pp-nav-item ${activeNav === 'recent' ? 'is-active' : ''}`}
-              onClick={() => {
-                setActiveNav('recent')
-                setMobileNavOpen(false)
-              }}
+              onClick={handleOpenRecent}
             >
               <svg className="pp-nav-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.4" />
@@ -435,6 +564,28 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
       {/* Main Warm Editorial Canvas */}
       <div className="pp-workspace">
         <main className="pp-main">
+          {activeNav === 'recent' ? (
+            <RecentConversations
+              conversations={conversations}
+              selectedConversationId={selectedConversationId}
+              username={username}
+              historyEnabled={historyEnabled}
+              privateMode={privateConversation}
+              isLoading={isLoadingConversations}
+              loadError={conversationLoadError}
+              onSelect={setSelectedConversationId}
+              onContinue={handleContinueConversation}
+              onRetryLoad={() => void handleRetryLoadConversations()}
+              onToggleFavorite={handleToggleFavorite}
+              onDelete={handleDeleteConversation}
+              onNewPrompt={() => {
+                setActiveNav('new-prompt')
+                setActiveConversationId(null)
+                setGeneratedPrompt(null)
+              }}
+            />
+          ) : (
+            <>
           {/* Streamlined Header Row */}
           <header className="pp-header-row">
             <div>
@@ -490,6 +641,33 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
                       No special format needed. Describe your rough intent and let PromptPilot structure it.
                     </p>
                   </div>
+                </div>
+
+                <div className={`pp-private-mode${privateConversation ? ' is-private' : ''}`}>
+                  <div>
+                    <strong>Private conversation</strong>
+                    <span>
+                      {privateConversation
+                        ? 'This conversation will not be saved to account history.'
+                        : 'Turn on to keep this conversation out of account history.'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="pp-private-switch"
+                    role="switch"
+                    aria-label="Private conversation"
+                    aria-checked={privateConversation}
+                    disabled={isGenerating}
+                    onClick={() => {
+                      onPrivateConversationChanged(!privateConversation)
+                      setActiveConversationId(null)
+                      setSelectedConversationId(null)
+                      setConversationSaveError('')
+                    }}
+                  >
+                    <span aria-hidden="true" />
+                  </button>
                 </div>
 
                 <div className="pp-textarea-shell">
@@ -588,6 +766,11 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
                   </div>
 
                   {copyError && <p className="pp-copy-error" role="status">{copyError}</p>}
+                  {conversationSaveError && (
+                    <p className={`pp-conversation-status${privateConversation ? ' is-private' : ''}`} role="status">
+                      {conversationSaveError}
+                    </p>
+                  )}
                   <pre className="pp-output-pre">{generatedPrompt}</pre>
                 </section>
               )}
@@ -662,19 +845,26 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
               </div>
 
               {/* Recent Conversation Quick Link */}
-              <div className="pp-anatomy-footer">
-                <span className="pp-eyebrow-muted">CONTINUE RECENT</span>
-                <button
-                  type="button"
-                  className="pp-recent-link"
-                  onClick={() => handleTemplateSelect(STARTER_TEMPLATES[0])}
-                >
-                  <span>Budgeting app landing page</span>
-                  <span className="pp-open-tag">Load →</span>
-                </button>
-              </div>
+              {conversations[0] && (
+                <div className="pp-anatomy-footer">
+                  <span className="pp-eyebrow-muted">CONTINUE RECENT</span>
+                  <button
+                    type="button"
+                    className="pp-recent-link"
+                    onClick={() => {
+                      setSelectedConversationId(conversations[0].id)
+                      setActiveNav('recent')
+                    }}
+                  >
+                    <span>{conversations[0].title}</span>
+                    <span className="pp-open-tag">Open →</span>
+                  </button>
+                </div>
+              )}
             </aside>
           </div>
+            </>
+          )}
         </main>
       </div>
     </div>

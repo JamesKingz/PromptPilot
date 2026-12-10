@@ -127,7 +127,7 @@ export function Registration({ onSwitchToLogin, onAuthenticated }: RegistrationP
 
               {passwordError && <p className="field-error" role="alert">{passwordError}</p>}
               <label className="terms"><input type="checkbox" name="terms" required /><span>I agree to the Terms and Privacy Policy</span></label>
-              <label className="terms"><input type="checkbox" name="syncPrompts" /><span>Sync my prompts to my account for 30 days</span></label>
+              <label className="terms"><input type="checkbox" name="syncPrompts" defaultChecked /><span>Save my conversations to this account (Private mode is available; favorites stay until deleted)</span></label>
 
               {status && <p className="form-status" role="status">{status}</p>}
               <button className="primary-button" type="submit" disabled={loading || Boolean(challengeId)}>

@@ -6,6 +6,7 @@ import { getCsrf } from '../middleware/csrf'
 import { requireAuth } from '../middleware/auth'
 import { asyncHandler, HttpError } from '../utils/http'
 import * as auth from '../services/auth.service'
+import * as promptHistory from '../services/promptHistory.service'
 import * as tokenService from '../services/token.service'
 import { resendOtp } from '../services/otp.service'
 import { env } from '../config/env'
@@ -157,6 +158,58 @@ router.patch('/account/history', requireAuth, asyncHandler(async (req: Request, 
     Number(req.body.retentionDays ?? 30),
   )
   res.json({ message: 'Prompt history settings updated', user: result })
+}))
+
+router.get('/conversations', requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  const result = await promptHistory.listPromptConversations(req.auth!.sub)
+  res.json(result)
+}))
+
+router.post('/conversations', requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  const conversation = await promptHistory.createPromptConversation(
+    req.auth!.sub,
+    req.body?.agent,
+    req.body?.turns,
+  )
+  res.status(201).json({ conversation })
+}))
+
+router.patch('/conversations/:conversationId', requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  const conversationId = Array.isArray(req.params.conversationId)
+    ? req.params.conversationId[0]
+    : req.params.conversationId
+  const conversation = await promptHistory.appendPromptConversation(
+    req.auth!.sub,
+    conversationId,
+    req.body?.agent,
+    req.body?.turns,
+  )
+  res.json({ conversation })
+}))
+
+router.patch('/conversations/:conversationId/favorite', requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  const conversationId = Array.isArray(req.params.conversationId)
+    ? req.params.conversationId[0]
+    : req.params.conversationId
+  const result = await promptHistory.setPromptConversationFavorite(
+    req.auth!.sub,
+    conversationId,
+    req.body?.isFavorite,
+  )
+  res.json(result)
+}))
+
+router.delete('/conversations', requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  await promptHistory.clearPromptConversations(req.auth!.sub)
+  res.json({ message: 'Conversation history cleared' })
+}))
+
+router.delete('/conversations/:conversationId', requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  const conversationId = Array.isArray(req.params.conversationId)
+    ? req.params.conversationId[0]
+    : req.params.conversationId
+  await promptHistory.deletePromptConversation(req.auth!.sub, conversationId)
+  res.json({ message: 'Conversation deleted' })
 }))
 
 router.delete('/account', requireAuth, asyncHandler(async (req: Request, res: Response) => {

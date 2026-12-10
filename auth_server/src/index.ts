@@ -1,6 +1,7 @@
 import { app } from './app'
 import { env } from './config/env'
 import { pool } from './db'
+import { purgeExpiredPromptConversations } from './services/promptHistory.service'
 
 const startServer = (onListening: () => void) => {
   if (env.nodeEnv === 'development') {
@@ -15,8 +16,19 @@ const server = startServer(() => {
     : `PromptPilot auth server listening on port ${env.port}`)
 })
 
+const conversationCleanupTimer = setInterval(() => {
+  void purgeExpiredPromptConversations().catch((error: unknown) => {
+    console.error('Conversation retention cleanup failed', error)
+  })
+}, 60 * 60 * 1000)
+conversationCleanupTimer.unref()
+void purgeExpiredPromptConversations().catch((error: unknown) => {
+  console.error('Conversation retention cleanup failed', error)
+})
+
 async function shutdown(signal: string) {
   console.info(`${signal} received; shutting down`)
+  clearInterval(conversationCleanupTimer)
   server.close(async () => {
     await pool.end()
     process.exit(0)
