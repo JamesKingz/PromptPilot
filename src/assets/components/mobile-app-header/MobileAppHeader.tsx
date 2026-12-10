@@ -13,6 +13,9 @@ type MobileAppHeaderProps = {
   onOpenNavigation: () => void
   navigationOpen: boolean
   onOpenSettings?: () => void
+  privateMode: boolean
+  onPrivateModeChanged: (enabled: boolean) => void
+  privateModeDisabled?: boolean
 }
 
 export function MobileAppHeader({
@@ -23,6 +26,9 @@ export function MobileAppHeader({
   onOpenNavigation,
   navigationOpen,
   onOpenSettings,
+  privateMode,
+  onPrivateModeChanged,
+  privateModeDisabled = false,
 }: MobileAppHeaderProps) {
   useEffect(() => {
     if (!navigationOpen) return
@@ -78,7 +84,25 @@ export function MobileAppHeader({
       </button>
       <span className="pp-mobile-app-name">PromptPilot</span>
       <div className="pp-mobile-header-actions">
-        <QuickThemeToggle theme={theme} onThemeChanged={onThemeChanged} />
+        <QuickThemeToggle
+          theme={privateMode ? 'dark' : theme}
+          onThemeChanged={onThemeChanged}
+          disabled={privateMode}
+        />
+        <button
+          type="button"
+          className={`pp-mobile-private-button${privateMode ? ' is-active' : ''}`}
+          aria-label={privateMode ? 'Turn Private mode off' : 'Turn Private mode on'}
+          aria-pressed={privateMode}
+          title={privateMode ? 'Private mode is on' : 'Turn Private mode on'}
+          disabled={privateModeDisabled}
+          onClick={() => onPrivateModeChanged(!privateMode)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M3 10.5c1.2-2.2 3.2-3.3 6-3.3h6c2.8 0 4.8 1.1 6 3.3l-1.1 5.2c-.2 1-1 1.7-2 1.7h-1.1c-1.1 0-2-.7-2.4-1.7l-.5-1.2h-3.8l-.5 1.2c-.4 1-1.3 1.7-2.4 1.7H6.1c-1 0-1.8-.7-2-1.7L3 10.5Z" />
+            <path d="M8 11.2h2.5M9.25 10v2.5m4.75-.8c.5-.6 1.1-.9 1.8-.9.7 0 1.3.3 1.7.9" />
+          </svg>
+        </button>
         {onOpenSettings ? (
           <button
             type="button"

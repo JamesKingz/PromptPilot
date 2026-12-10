@@ -257,6 +257,13 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
     setSelectedAgentOverride(null);
   };
 
+  const handlePrivateModeChange = (enabled: boolean) => {
+    onPrivateConversationChanged(enabled);
+    setActiveConversationId(null);
+    setSelectedConversationId(null);
+    setConversationSaveError('');
+  };
+
   const handleGenerate = () => {
     const raw = ideaText.trim();
     if (!raw || isGenerating) return;
@@ -412,6 +419,9 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
         onOpenNavigation={() => setMobileNavOpen(true)}
         navigationOpen={mobileNavOpen}
         onOpenSettings={onOpenSettings}
+        privateMode={privateConversation}
+        onPrivateModeChanged={handlePrivateModeChange}
+        privateModeDisabled={isGenerating}
       />
       {/* Left Navigation Rail */}
       <aside className={`pp-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`} aria-label="Workspace Navigation">
@@ -595,7 +605,11 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
 
             <div className="pp-header-controls">
               <div className="pp-dashboard-desktop-theme-toggle">
-                <QuickThemeToggle theme={theme} onThemeChanged={onThemeChanged} />
+                <QuickThemeToggle
+                  theme={privateConversation ? 'dark' : theme}
+                  onThemeChanged={onThemeChanged}
+                  disabled={privateConversation}
+                />
               </div>
               <div className="pp-help-wrap">
                 <button
@@ -648,7 +662,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
                     <strong>Private conversation</strong>
                     <span>
                       {privateConversation
-                        ? 'This conversation will not be saved to account history.'
+                        ? 'This conversation stays out of history. Dark mode is active while Private mode is on.'
                         : 'Turn on to keep this conversation out of account history.'}
                     </span>
                   </div>
@@ -660,10 +674,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
                     aria-checked={privateConversation}
                     disabled={isGenerating}
                     onClick={() => {
-                      onPrivateConversationChanged(!privateConversation)
-                      setActiveConversationId(null)
-                      setSelectedConversationId(null)
-                      setConversationSaveError('')
+                      handlePrivateModeChange(!privateConversation)
                     }}
                   >
                     <span aria-hidden="true" />

@@ -5,9 +5,10 @@ type ThemePreference = 'light' | 'dark' | 'system'
 type QuickThemeToggleProps = {
   theme: ThemePreference
   onThemeChanged?: (theme: ThemePreference, origin?: { x: number; y: number }) => void
+  disabled?: boolean
 }
 
-export function QuickThemeToggle({ theme, onThemeChanged }: QuickThemeToggleProps) {
+export function QuickThemeToggle({ theme, onThemeChanged, disabled = false }: QuickThemeToggleProps) {
   const isDark = theme === 'dark' || (
     theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches
   )
@@ -16,8 +17,9 @@ export function QuickThemeToggle({ theme, onThemeChanged }: QuickThemeToggleProp
     <button
       type="button"
       className="pp-theme-quick-toggle"
-      aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-      title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+      aria-label={disabled ? 'Dark mode is enforced while Private mode is on' : `Switch to ${isDark ? 'light' : 'dark'} mode`}
+      title={disabled ? 'Dark mode is enforced while Private mode is on' : `Switch to ${isDark ? 'light' : 'dark'} mode`}
+      disabled={disabled}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
         onThemeChanged?.(isDark ? 'light' : 'dark', {

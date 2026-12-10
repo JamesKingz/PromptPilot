@@ -50,6 +50,7 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
   const [privateConversation, setPrivateConversation] = useState(false)
+  const [showPrivateModeNotice, setShowPrivateModeNotice] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
   const [profilePicture, setProfilePicture] = useState<string>(() =>
     localStorage.getItem('promptpilot_profile_picture') || ''
@@ -66,6 +67,12 @@ function App() {
     if (transitionTimer.current) clearTimeout(transitionTimer.current)
     if (themeTransitionTimer.current) clearTimeout(themeTransitionTimer.current)
   }, [])
+
+  useEffect(() => {
+    if (!showPrivateModeNotice) return
+    const timer = setTimeout(() => setShowPrivateModeNotice(false), 3000)
+    return () => clearTimeout(timer)
+  }, [showPrivateModeNotice])
 
   useEffect(() => {
     let active = true
@@ -125,7 +132,9 @@ function App() {
       const protectedPage = isAuthenticated && page !== 'login' && page !== 'registration'
       const resolved = !protectedPage
         ? 'light'
-        : theme === 'system'
+        : privateConversation
+          ? 'dark'
+          : theme === 'system'
           ? (media.matches ? 'dark' : 'light')
           : theme
       document.documentElement.dataset.theme = resolved
@@ -133,7 +142,7 @@ function App() {
     apply()
     media.addEventListener('change', apply)
     return () => media.removeEventListener('change', apply)
-  }, [isAuthenticated, page, theme])
+  }, [isAuthenticated, page, privateConversation, theme])
 
   useEffect(() => {
     if (userId) localStorage.setItem(themeStorageKey(userId), theme)
@@ -209,6 +218,7 @@ function App() {
 
   const openDashboard = (user: { id: string; username: string }) => {
     setPrivateConversation(false)
+    setShowPrivateModeNotice(false)
     setUserId(user.id)
     setUsername(user.username.trim() || 'there')
     setTheme(getUserTheme(user.id))
@@ -226,6 +236,7 @@ function App() {
     setIsAuthenticated(false)
     setUserId(null)
     setPrivateConversation(false)
+    setShowPrivateModeNotice(false)
     setAuthNotice('')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
@@ -239,6 +250,7 @@ function App() {
     setIsAuthenticated(false)
     setUserId(null)
     setPrivateConversation(false)
+    setShowPrivateModeNotice(false)
     setAuthNotice('Your password has been updated. Sign in again with your new password.')
     setOutgoingPage(null)
     sessionStorage.removeItem(ACTIVE_PAGE_KEY)
@@ -258,6 +270,11 @@ function App() {
     sessionStorage.setItem(ACTIVE_PAGE_KEY, 'dashboard')
     setPage('dashboard')
     syncUrlPath('dashboard')
+  }
+
+  const handlePrivateModeChanged = (enabled: boolean) => {
+    setPrivateConversation(enabled)
+    setShowPrivateModeNotice(enabled)
   }
 
   if (restoringSession) {
@@ -286,7 +303,7 @@ function App() {
               theme={theme}
               onThemeChanged={handleThemeChange}
               privateConversation={privateConversation}
-              onPrivateConversationChanged={setPrivateConversation}
+              onPrivateConversationChanged={handlePrivateModeChanged}
             />
           : <PromptPilotSettings
               username={username}
@@ -305,9 +322,12 @@ function App() {
               }}
               theme={theme}
               onThemeChanged={handleThemeChange}
+              privateMode={privateConversation}
+              onPrivateModeChanged={handlePrivateModeChanged}
             />
 
   return (
+    <>
     <div className={`auth-page-transition auth-page-transition--${direction}${outgoingPage ? ' auth-page-transition--switching' : ''}`}>
       {outgoingPage && (
         <div className="auth-page-layer auth-page-layer--outgoing" aria-hidden="true">
@@ -321,6 +341,27 @@ function App() {
         {renderPage(page)}
       </div>
     </div>
+    {isAuthenticated && privateConversation && page !== 'login' && page !== 'registration' && (
+      <div className="pp-private-watermark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M3 10.5c1.2-2.2 3.2-3.3 6-3.3h6c2.8 0 4.8 1.1 6 3.3l-1.1 5.2c-.2 1-1 1.7-2 1.7h-1.1c-1.1 0-2-.7-2.4-1.7l-.5-1.2h-3.8l-.5 1.2c-.4 1-1.3 1.7-2.4 1.7H6.1c-1 0-1.8-.7-2-1.7L3 10.5Z" />
+          <path d="M8 11.2h2.5M9.25 10v2.5m4.75-.8c.5-.6 1.1-.9 1.8-.9.7 0 1.3.3 1.7.9" />
+        </svg>
+      </div>
+    )}
+    {isAuthenticated && privateConversation && showPrivateModeNotice && page !== 'login' && page !== 'registration' && (
+      <div className="pp-private-mode-alert" role="status" aria-live="polite">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M2.5 8.8c1-1.8 2.7-2.8 5-2.8h5c2.3 0 4 1 5 2.8l-.9 4.3c-.2.8-.8 1.4-1.7 1.4H14c-.9 0-1.7-.6-2-1.4l-.4-1H8.4l-.4 1c-.3.8-1.1 1.4-2 1.4h-.9c-.9 0-1.5-.6-1.7-1.4l-.9-4.3Z" />
+          <path d="M6.7 9.5h2m-1-1v2m3.9-1c.4-.5.9-.7 1.5-.7s1.1.2 1.4.7" />
+        </svg>
+        <span>You're now in private mode</span>
+        <button type="button" onClick={() => handlePrivateModeChanged(false)}>
+          Turn off
+        </button>
+      </div>
+    )}
+    </>
   )
 }
 

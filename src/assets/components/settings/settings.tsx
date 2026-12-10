@@ -61,6 +61,8 @@ type SettingsProps = {
   onProfilePictureChanged?: (picture: string) => void;
   theme?: 'light' | 'dark' | 'system';
   onThemeChanged?: (theme: 'light' | 'dark' | 'system', origin?: { x: number; y: number }) => void;
+  privateMode: boolean;
+  onPrivateModeChanged: (enabled: boolean) => void;
 };
 
 export const PromptPilotSettings: React.FC<SettingsProps> = ({
@@ -73,6 +75,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
   onProfilePictureChanged,
   theme = 'system',
   onThemeChanged,
+  privateMode,
+  onPrivateModeChanged,
 }) => {
   // Settings navigation state
   const [activeNav, setActiveNav] = useState<string>('settings');
@@ -360,6 +364,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
         onThemeChanged={onThemeChanged}
         onOpenNavigation={() => setMobileNavOpen(true)}
         navigationOpen={mobileNavOpen}
+        privateMode={privateMode}
+        onPrivateModeChanged={onPrivateModeChanged}
       />
       {/* Left Navigation Rail (Matched to Updated Dashboard) */}
       <aside className={`pp-sidebar ${mobileNavOpen ? 'is-mobile-open' : ''}`} aria-label="Workspace Navigation">
@@ -832,7 +838,11 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                     <div className="pp-theme-block">
                       <div>
                         <h2 className="pp-section-heading">Theme</h2>
-                        <p className="pp-body-copy">Choose a look that feels right. Changes apply instantly.</p>
+                        <p className="pp-body-copy">
+                          {privateMode
+                            ? 'Private mode temporarily enforces dark mode. Your preferred theme returns when it is off.'
+                            : 'Choose a look that feels right. Changes apply instantly.'}
+                        </p>
                       </div>
 
                       <div className="pp-theme-options" role="group" aria-label="Color theme">
@@ -842,6 +852,8 @@ export const PromptPilotSettings: React.FC<SettingsProps> = ({
                             type="button"
                             aria-pressed={theme === option.id}
                             className={`pp-theme-option-card ${theme === option.id ? 'is-selected' : ''}`}
+                            disabled={privateMode}
+                            title={privateMode ? 'Turn off Private mode to change your preferred theme' : undefined}
                             onClick={(e) => {
                               const rect = e.currentTarget.getBoundingClientRect();
                               onThemeChanged?.(option.id, {

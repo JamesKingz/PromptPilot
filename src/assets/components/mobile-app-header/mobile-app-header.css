@@ -46,6 +46,7 @@
   }
 
   .pp-mobile-menu-button:focus-visible,
+  .pp-mobile-private-button:focus-visible,
   .pp-mobile-drawer-close:focus-visible {
     outline: 2px solid var(--pp-accent);
     outline-offset: 2px;
@@ -80,6 +81,48 @@
     background: var(--pp-card-bg);
     cursor: pointer;
     line-height: 0;
+  }
+
+  .pp-mobile-private-button {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--pp-border);
+    border-radius: 50%;
+    background: var(--pp-subtle-bg);
+    color: var(--pp-ink-secondary);
+    cursor: pointer;
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+  }
+
+  .pp-mobile-private-button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--pp-border-strong);
+    color: var(--pp-ink-primary);
+  }
+
+  .pp-mobile-private-button.is-active {
+    border-color: #9c8cff;
+    background: #37306a;
+    color: #e5deff;
+    box-shadow: 0 0 0 3px rgba(139, 120, 255, 0.16);
+  }
+
+  .pp-mobile-private-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .pp-mobile-private-button svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   button.pp-mobile-avatar:focus-visible {

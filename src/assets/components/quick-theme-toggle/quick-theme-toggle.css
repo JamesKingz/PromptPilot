@@ -12,10 +12,15 @@
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
 }
 
-.pp-theme-quick-toggle:hover {
+.pp-theme-quick-toggle:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--pp-border-strong);
   color: var(--pp-ink-primary);
+}
+
+.pp-theme-quick-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .pp-theme-quick-toggle:focus-visible {
