@@ -14,14 +14,20 @@ import { MobileAppHeader } from '../mobile-app-header/MobileAppHeader';
 import { QuickThemeToggle } from '../quick-theme-toggle/QuickThemeToggle';
 import { RecentConversations } from '../recent-conversations/RecentConversations';
 import type { PromptConversation } from '../recent-conversations/conversationTypes';
+import {
+  recommendTargetAgent,
+  TARGET_AI_AGENTS,
+  type TargetAiAgent,
+} from './targetAgentRecommendation';
+import { buildNaturalPrompt } from './naturalPromptBuilder';
 
 type AgentType = 'Coding' | 'Research' | 'Image';
+const TARGET_AGENT_RECOMMENDATION_DELAY_MS = 700;
 
 interface StarterTemplate {
   id: string;
   label: string;
   dotColor: 'indigo' | 'sky' | 'emerald';
-  agent: AgentType;
   sampleText: string;
 }
 
@@ -38,7 +44,6 @@ const STARTER_TEMPLATES: StarterTemplate[] = [
     id: 'coding',
     label: 'Coding',
     dotColor: 'indigo',
-    agent: 'Coding',
     sampleText:
       'I want to build a clean, modern landing page for my new budgeting app. It should explain the value clearly, show pricing, and feel trustworthy. I also want it to work really well on mobile.',
   },
@@ -46,7 +51,6 @@ const STARTER_TEMPLATES: StarterTemplate[] = [
     id: 'research',
     label: 'Research',
     dotColor: 'sky',
-    agent: 'Research',
     sampleText:
       'Act as a principal product strategist. Synthesize the top five competitive advantages of local-first web applications in 2026, comparing latency, offline reliability, and privacy in a structured executive brief.',
   },
@@ -54,26 +58,10 @@ const STARTER_TEMPLATES: StarterTemplate[] = [
     id: 'image',
     label: 'Image idea',
     dotColor: 'emerald',
-    agent: 'Image',
     sampleText:
       'Editorial architectural photography of a sunlit minimalist study with warm walnut shelving, raw linen textures, and soft morning shadows, shot on 35mm medium format film.',
   },
 ];
-
-const AGENT_SUGGESTIONS: Record<AgentType, { subtitle: string; badge: string }> = {
-  Coding: {
-    subtitle: 'Best suited for UI architecture, components & responsive code',
-    badge: 'Frontend & Systems',
-  },
-  Research: {
-    subtitle: 'Best suited for synthesis, trade-off matrices & deep briefs',
-    badge: 'Analysis & Strategy',
-  },
-  Image: {
-    subtitle: 'Best suited for art direction, lighting & composition prompts',
-    badge: 'Visual Direction',
-  },
-};
 
 type DashboardProps = {
   username?: string;
@@ -106,14 +94,21 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
   const [conversationSaveError, setConversationSaveError] = useState<string>('');
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
-  const [ideaText, setIdeaText] = useState<string>(STARTER_TEMPLATES[0].sampleText);
+  const [ideaText, setIdeaText] = useState<string>('');
+  const [analyzedIdeaText, setAnalyzedIdeaText] = useState<string | null>('');
   const [previousDraft, setPreviousDraft] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [selectedAgentOverride, setSelectedAgentOverride] = useState<AgentType | null>(null);
+  const [selectedTargetAgent, setSelectedTargetAgent] = useState<TargetAiAgent | null>(null);
   const [generatedPrompt, setGeneratedPrompt] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [copyError, setCopyError] = useState<string>('');
+
+  const updateIdeaText = (text: string) => {
+    setIdeaText(text);
+    setAnalyzedIdeaText(null);
+  };
 
   useEffect(() => {
     let active = true;
@@ -133,6 +128,14 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(
+      () => setAnalyzedIdeaText(ideaText.trim()),
+      TARGET_AGENT_RECOMMENDATION_DELAY_MS
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [ideaText]);
 
   const handleRetryLoadConversations = async () => {
     setIsLoadingConversations(true);
@@ -222,6 +225,14 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
   }, [ideaText]);
 
   const activeAgent = selectedAgentOverride ?? detectedAgent;
+  const isTargetAgentAnalyzing = analyzedIdeaText === null;
+  const targetAgentRecommendation = useMemo(() => {
+    if (isTargetAgentAnalyzing) {
+      return { agent: null, reason: 'Analyzing your prompt…' };
+    }
+    return recommendTargetAgent(analyzedIdeaText);
+  }, [analyzedIdeaText, isTargetAgentAnalyzing]);
+  const activeTargetAgent = selectedTargetAgent ?? targetAgentRecommendation.agent;
 
   const handleTemplateSelect = (template: StarterTemplate) => {
     const isCustomUserText =
@@ -234,27 +245,31 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
       setPreviousDraft(null);
     }
 
-    setIdeaText(template.sampleText);
+    updateIdeaText(template.sampleText);
     setSelectedAgentOverride(null);
+    setSelectedTargetAgent(null);
     setGeneratedPrompt(null);
   };
 
   const handleUndoTemplate = () => {
     if (previousDraft !== null) {
-      setIdeaText(previousDraft);
+      updateIdeaText(previousDraft);
+      setSelectedTargetAgent(null);
       setPreviousDraft(null);
     }
   };
 
   const handleApplyQuickRole = (prefix: string) => {
-    setIdeaText((prev) => `${prefix}${prev.trimStart()}`);
+    updateIdeaText(`${prefix}${ideaText.trimStart()}`);
+    setSelectedTargetAgent(null);
   };
 
   const handleClear = () => {
     setPreviousDraft(ideaText.trim() ? ideaText : null);
-    setIdeaText('');
+    updateIdeaText('');
     setGeneratedPrompt(null);
     setSelectedAgentOverride(null);
+    setSelectedTargetAgent(null);
   };
 
   const handlePrivateModeChange = (enabled: boolean) => {
@@ -266,7 +281,8 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
 
   const handleGenerate = () => {
     const raw = ideaText.trim();
-    if (!raw || isGenerating) return;
+    const targetAgent = activeTargetAgent;
+    if (!raw || !targetAgent || isGenerating) return;
 
     setIsGenerating(true);
     setCopied(false);
@@ -274,28 +290,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
 
     setTimeout(() => {
       void (async () => {
-        const roleLine = signals.find((s) => s.key === 'role')?.detected
-          ? 'Derived directly from your specified persona.'
-          : activeAgent === 'Coding'
-            ? 'Act as a senior frontend architect and product designer.'
-            : activeAgent === 'Research'
-              ? 'Act as a principal research analyst and executive strategist.'
-              : 'Act as an editorial art director and commercial photographer.';
-
-        const structured = [
-          `### ROLE`,
-          roleLine,
-          ``,
-          `### OBJECTIVE & CONTEXT`,
-          raw,
-          ``,
-          `### EXECUTION REQUIREMENTS (${activeAgent.toUpperCase()} AGENT)`,
-          activeAgent === 'Coding'
-            ? `- Deliver clean, semantic, responsive code with clear visual hierarchy.\n- Prioritize mobile ergonomics, scannable value propositions, and trustworthy UI patterns.`
-            : activeAgent === 'Research'
-              ? `- Structure findings with clear headings, evidence-backed trade-offs, and concise takeaways.\n- Avoid filler; highlight actionable strategic implications.`
-              : `- Specify lens choice, natural lighting direction, material textures, and color palette.\n- Maintain editorial restraint and realistic depth of field.`,
-        ].join('\n');
+        const structured = buildNaturalPrompt(raw, activeAgent);
 
         setGeneratedPrompt(structured);
         const turns = [
@@ -349,7 +344,8 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
   const handleContinueConversation = (conversation: PromptConversation) => {
     const latestUserTurn = [...conversation.turns].reverse().find((turn) => turn.role === 'user');
     const latestAssistantTurn = [...conversation.turns].reverse().find((turn) => turn.role === 'assistant');
-    if (latestUserTurn) setIdeaText(latestUserTurn.content);
+    if (latestUserTurn) updateIdeaText(latestUserTurn.content);
+    setSelectedTargetAgent(null);
     setGeneratedPrompt(latestAssistantTurn?.content ?? null);
     setSelectedAgentOverride(conversation.agent);
     setActiveConversationId(conversation.id);
@@ -410,7 +406,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
   };
 
   return (
-    <div className="pp-layout">
+    <div className="pp-layout pp-dashboard-layout">
       <MobileAppHeader
         username={username}
         profilePicture={profilePicture}
@@ -694,7 +690,11 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
                   <textarea
                     className="pp-textarea"
                     value={ideaText}
-                    onChange={(e) => setIdeaText(e.target.value)}
+                    onChange={(e) => {
+                      updateIdeaText(e.target.value);
+                      setSelectedTargetAgent(null);
+                      setGeneratedPrompt(null);
+                    }}
                     onKeyDown={handleKeyDown}
                     placeholder="Describe the outcome you want, who it is for, or any constraints..."
                     rows={6}
@@ -739,7 +739,7 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
                     type="button"
                     className="pp-primary-btn"
                     onClick={handleGenerate}
-                    disabled={isGenerating || !ideaText.trim()}
+                    disabled={isGenerating || !ideaText.trim() || !activeTargetAgent}
                   >
                     <span>{isGenerating ? 'Structuring...' : 'Generate prompt'}</span>
                     <kbd className="pp-btn-kbd">⌘↵</kbd>
@@ -749,11 +749,14 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
 
               {/* Tactile Output Card (Revealed on Generate) */}
               {generatedPrompt && (
-                <section className="pp-card pp-output-card" aria-label="Structured Prompt Output">
+                <section
+                  className="pp-card pp-output-card"
+                  aria-label="Structured Prompt Output"
+                >
                   <div className="pp-output-header">
                     <div>
                       <span className="pp-eyebrow">STRUCTURED PROMPT</span>
-                      <h3 className="pp-output-title">Ready for {activeAgent}</h3>
+                      <h3 className="pp-output-title">Ready for {activeTargetAgent}</h3>
                     </div>
 
                     <div className="pp-output-actions">
@@ -836,23 +839,38 @@ export const PromptPilotDashboard: React.FC<DashboardProps> = ({
               <div className="pp-agent-box">
                 <div className="pp-agent-top">
                   <span className="pp-eyebrow-muted">RECOMMENDED AGENT</span>
-                  <span className="pp-agent-tag">{AGENT_SUGGESTIONS[activeAgent].badge}</span>
+                  {isTargetAgentAnalyzing ? (
+                    <span className="pp-agent-tag is-pending">Analyzing prompt</span>
+                  ) : targetAgentRecommendation.agent ? (
+                    <span className="pp-agent-tag">Best match: {targetAgentRecommendation.agent}</span>
+                  ) : ideaText.trim() ? (
+                    <span className="pp-agent-tag is-pending">Add more detail</span>
+                  ) : (
+                    <span className="pp-agent-tag is-pending">Waiting for prompt</span>
+                  )}
                 </div>
 
                 <div className="pp-agent-pills" role="group" aria-label="Target agent">
-                  {(['Coding', 'Research', 'Image'] as AgentType[]).map((agent) => (
+                  {TARGET_AI_AGENTS.map((agent) => (
                     <button
                       key={agent}
                       type="button"
-                      className={`pp-agent-pill ${activeAgent === agent ? 'is-active' : ''}`}
-                      onClick={() => setSelectedAgentOverride(agent)}
+                      className={`pp-agent-pill${activeTargetAgent === agent ? ' is-active' : ''}${targetAgentRecommendation.agent === agent ? ' is-recommended' : ''}`}
+                      aria-pressed={activeTargetAgent === agent}
+                      aria-label={`${agent}${targetAgentRecommendation.agent === agent ? ', recommended for this prompt' : ''}`}
+                      disabled={!targetAgentRecommendation.agent}
+                      onClick={() => {
+                        setSelectedTargetAgent(agent === targetAgentRecommendation.agent ? null : agent);
+                        setGeneratedPrompt(null);
+                      }}
                     >
                       {agent}
                     </button>
                   ))}
                 </div>
 
-                <p className="pp-agent-desc">{AGENT_SUGGESTIONS[activeAgent].subtitle}</p>
+                <p className="pp-agent-desc">{targetAgentRecommendation.reason}</p>
+                <span className="pp-agent-method">Matches task, output, domain, and modality cues in your prompt.</span>
               </div>
 
               {/* Recent Conversation Quick Link */}

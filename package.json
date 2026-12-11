@@ -14,6 +14,8 @@
     "db:studio": "drizzle-kit studio --config=auth_server/drizzle.config.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test:agent-recommendations": "tsx --test tests/targetAgentRecommendation.test.ts",
+    "test:prompt-builder": "tsx --test tests/naturalPromptBuilder.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

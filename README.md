@@ -8,6 +8,8 @@ PromptPilot is a React frontend with an Express API backed by PostgreSQL. Users 
 - Email and password validation
 - Registration and login OTP verification
 - Forgot-password flow
+- Prompt-based target AI recommendations for Gemini, Claude, Copilot, ChatGPT, and MUSE
+- Natural-language prompt enhancement that preserves the user's brief and adds task-specific guidance
 - Account-scoped recent conversation history
 - Continue, favorite, and delete saved conversations
 - Private mode to keep a conversation out of account history
@@ -34,6 +36,16 @@ The conversation-history table is added by the `0003_Prompt_conversation_log` mi
 npm run db:migrate
 ```
 
+## Target AI Recommendations
+
+The New Prompt screen starts with no target selected and recommends Gemini, Claude, Copilot, ChatGPT, or MUSE after the user pauses typing. A local weighted pattern matcher considers task, output, domain, and modality cues, and the displayed reason lists the matched cues. While the prompt is being edited, the recommendation waits and no agent is selected. Very short prompts without a task signal ask for more detail; otherwise, ChatGPT is the general-purpose fallback when no specialized cues match. Users can select another target once analysis is complete. This is a heuristic recommendation only—not an objective provider benchmark—and it does not send prompts to, or invoke, those providers.
+
+## Natural-language Prompt Output
+
+Generating a prompt keeps the user's brief intact, then adds plain-language guidance suited to the detected task type: Coding, Research, or Image. The result avoids rigid sections such as "ROLE" or "OBJECTIVE" and asks the selected AI not to invent details that were not provided. If essential information is missing, the prompt asks the AI to clarify rather than guess.
+
+Prompt enhancement currently runs locally using task-specific guidance; it does not call an external AI provider to rewrite the brief. The generated prompt can be copied or saved as a text file.
+
 ## Tech Stack
 
 - Frontend: React 19, TypeScript, Vite
@@ -57,11 +69,22 @@ auth_server/drizzle/   Generated SQL migrations
 
 ## Prerequisites
 
-Install the following before starting:
+Install or have access to the following before starting:
 
-- Node.js 20 or newer
-- npm
-- PostgreSQL
+- **Node.js 20 or newer** and **npm** (npm is included with the Node.js installer). The frontend and backend packages are installed from the project root.
+- **PostgreSQL**, with its server running and a database/user you can access. The backend needs this connection for accounts, authentication, and saved conversations.
+- **A modern web browser** to use the app.
+- **Ports 5173 and 5001 available** for the Vite frontend and Express API during local development.
+
+Check that Node.js, npm, and PostgreSQL's command-line client are available:
+
+```bash
+node --version
+npm --version
+psql --version
+```
+
+No separate global React, Vite, TypeScript, or Drizzle installation is needed; `npm install` installs the project dependencies locally. Local prompt recommendations and prompt enhancement run in the app and do not require an AI-provider API key. For local OTP testing, the default file delivery provider does not require an email account or SMTP server.
 
 ## Installation
 
@@ -78,19 +101,19 @@ cd Ai
 npm install
 ```
 
-3. Create a PostgreSQL database:
+3. Start PostgreSQL, then create a database named `PromptPilot`. Run this SQL in `psql` or a PostgreSQL GUI such as pgAdmin:
 
 ```sql
 CREATE DATABASE PromptPilot;
 ```
 
-4. Create the server environment file:
+4. Create the backend environment file:
 
 ```bash
 cp auth_server/.env.example auth_server/.env
 ```
 
-Update `DATABASE_URL` in `auth_server/.env` with your PostgreSQL username, password, and database name. For example:
+Update `DATABASE_URL` in `auth_server/.env` with the username, password, host, port, and database name for your PostgreSQL server. For example:
 
 ```env
 DATABASE_URL=postgresql://postgres:password@localhost:5432/PromptPilot
@@ -106,6 +129,8 @@ CSRF_SECRET=replace-with-a-fourth-at-least-32-random-secret
 ```
 
 All four values should be different.
+
+The backend reads configuration from `auth_server/.env`. Make sure PostgreSQL is running and this connection string is correct before applying migrations or starting the backend.
 
 ## OTP Email Configuration
 
@@ -140,7 +165,7 @@ Do not use the file provider in production.
 
 ## Database Setup
 
-Apply the existing migrations:
+With PostgreSQL running and `DATABASE_URL` configured, apply the existing migrations from the repository root:
 
 ```bash
 npm run db:migrate
@@ -158,7 +183,7 @@ Use `db:push` carefully outside local development because it can alter the datab
 
 ## Running the Project
 
-For local HTTP development, use these non-secret settings in `auth_server/.env`:
+For local HTTP development, make sure these settings are present in `auth_server/.env`:
 
 ```env
 FRONTEND_URL=http://localhost:5173
@@ -167,15 +192,15 @@ COOKIE_SECURE=false
 COOKIE_SAMESITE=strict
 ```
 
-Start the backend in one terminal:
+Run both development servers at the same time, each in its own terminal, from the repository root. Start the backend first:
 
 ```bash
 npm run dev:server
 ```
 
-The development API will run at `http://localhost:5001`.
+The development API will run at `http://localhost:5001`. Keep this terminal open while using the app.
 
-Start the frontend in a second terminal:
+In a second terminal, start the frontend:
 
 ```bash
 npm run dev
@@ -183,7 +208,7 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-The Vite development server proxies `/api` requests to the Express server over HTTP. Both development servers bind to loopback and are not exposed to your LAN.
+The Vite development server proxies `/api` requests to the Express server over HTTP. Both development servers bind to loopback and are not exposed to your LAN. For local account verification, the default `OTP_EMAIL_PROVIDER=file` writes messages to `auth_server/.otp-mailbox.log`; use the code in that file when the app asks for an OTP.
 
 ## Available Commands
 
@@ -195,6 +220,8 @@ The Vite development server proxies `/api` requests to the Express server over H
 | `npm run build:server` | Compile the backend |
 | `npm run start:server` | Run the compiled backend |
 | `npm run lint` | Run ESLint |
+| `npm run test:agent-recommendations` | Test prompt-based AI target recommendations |
+| `npm run test:prompt-builder` | Test natural-language prompt enhancement |
 | `npm run preview` | Preview the production frontend build |
 | `npm run db:migrate` | Apply database migrations |
 | `npm run db:generate` | Generate migrations from the schema |

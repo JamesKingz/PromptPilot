@@ -41,10 +41,11 @@
   box-sizing: border-box;
 }
 
-.pp-layout {
+.pp-layout.pp-dashboard-layout {
   display: flex;
-  height: 100svh;
-  overflow: hidden;
+  height: auto;
+  min-height: 100svh;
+  overflow: visible;
   background-color: var(--pp-sidebar-bg);
   color: var(--pp-ink-primary);
   font-family: var(--pp-font-sans);
@@ -55,6 +56,9 @@
    Left Navigation Rail
    ======================== */
 .pp-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   width: 244px;
   height: 100svh;
   flex-shrink: 0;
@@ -245,17 +249,16 @@
 }
 
 /* ========================
-   Main Workspace (Sole Scrollable Area)
+   Main Workspace
    ======================== */
-.pp-workspace {
-  flex: 1;
+.pp-dashboard-layout > .pp-workspace {
+  display: block;
+  flex: 1 1 0%;
   min-width: 0;
-  height: calc(100svh - 8px);
+  min-height: 100svh;
+  height: auto;
   margin: 4px 4px 4px 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+  overflow: visible;
   border-radius: 16px;
   background-color: var(--pp-canvas-bg);
 }
@@ -964,6 +967,11 @@
   color: var(--pp-accent);
 }
 
+.pp-agent-tag.is-pending {
+  color: var(--pp-ink-muted);
+  font-weight: 500;
+}
+
 .pp-agent-pills {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -972,6 +980,7 @@
 }
 
 .pp-agent-pill {
+  position: relative;
   padding: 7px 8px;
   border-radius: 8px;
   border: 1px solid var(--pp-border);
@@ -989,6 +998,32 @@
   color: var(--pp-ink-primary);
 }
 
+.pp-agent-pill:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.pp-agent-pill:disabled:hover {
+  border-color: var(--pp-border);
+  color: var(--pp-ink-secondary);
+}
+
+.pp-agent-pill.is-recommended:not(.is-active) {
+  border-color: var(--pp-accent);
+  color: var(--pp-ink-primary);
+}
+
+.pp-agent-pill.is-recommended::after {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8b78ff;
+  content: '';
+}
+
 .pp-agent-pill.is-active {
   background-color: var(--pp-ink-primary);
   border-color: var(--pp-ink-primary);
@@ -1000,6 +1035,14 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--pp-ink-secondary);
+}
+
+.pp-agent-method {
+  display: block;
+  margin-top: 6px;
+  color: var(--pp-ink-muted);
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 /* Recent Conversation Footer */
@@ -1041,7 +1084,7 @@
 }
 
 @media (max-width: 740px) {
-  .pp-layout {
+  .pp-layout.pp-dashboard-layout {
     flex-direction: column;
     height: auto;
     min-height: 100svh;
@@ -1091,7 +1134,7 @@
     display: none;
   }
 
-  .pp-workspace {
+  .pp-dashboard-layout > .pp-workspace {
     height: auto;
     width: 100%;
     margin: 0;

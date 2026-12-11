@@ -454,8 +454,12 @@
 .auth-page-transition {
   width: 100%;
   min-height: 100svh;
-  overflow: hidden;
+  overflow: visible;
   position: relative;
+}
+
+.auth-page-transition--switching {
+  overflow: clip;
 }
 
 .auth-page-layer {
