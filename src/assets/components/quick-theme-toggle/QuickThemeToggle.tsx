@@ -17,8 +17,8 @@ export function QuickThemeToggle({ theme, onThemeChanged, disabled = false }: Qu
     <button
       type="button"
       className="pp-theme-quick-toggle"
-      aria-label={disabled ? 'Dark mode is enforced while Private mode is on' : `Switch to ${isDark ? 'light' : 'dark'} mode`}
-      title={disabled ? 'Dark mode is enforced while Private mode is on' : `Switch to ${isDark ? 'light' : 'dark'} mode`}
+      aria-label={disabled ? 'Private mode is on' : `Switch to ${isDark ? 'light' : 'dark'} mode`}
+      title={disabled ? 'Private mode is on' : `Switch to ${isDark ? 'light' : 'dark'} mode`}
       disabled={disabled}
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect()
